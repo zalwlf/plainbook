@@ -56,6 +56,20 @@ java -jar target/jianji-ledger.jar
 两个家庭的邀请码：`202612`（陈家的账本）、`112233`（周末旅行基金，空账本，适合试加入流程）。
 这些账号只存在于后端，前端页面不展示。
 
+**预置正式账号（不造测试账目）**：`jianji.bootstrap.accounts` 配置账号清单，启动时账号不存在则创建，
+并为每个账号建一个家庭、补齐预置标签；已存在则跳过。关闭注册的生产环境用它开设账号：
+
+```yaml
+jianji:
+  registration:
+    enabled: false
+  bootstrap:
+    accounts:
+      - username: mengen
+        password: '...'
+        display-name: 刘先生
+```
+
 **交付前关掉播种与重置接口**（库里已有数据不会自动清除，需要一并删掉 `data/` 目录）：
 
 ```bash
@@ -87,10 +101,11 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/v1/auth/register` | 注册，返回令牌 |
+| POST | `/api/v1/auth/register` | 注册，返回令牌（`jianji.registration.enabled=false` 时 403 拒绝） |
 | POST | `/api/v1/auth/login` | 登录 |
 | POST | `/api/v1/auth/refresh` | 刷新令牌（轮换） |
 | POST | `/api/v1/auth/logout` | 登出，吊销刷新令牌 |
+| POST | `/api/v1/auth/change-password` | 修改密码：验证原密码，成功后吊销全部刷新令牌，需重新登录 |
 | GET | `/api/v1/auth/me` | 当前账号 |
 | GET/POST | `/api/v1/families` | 我的家庭 / 新建 |
 | GET/PATCH/DELETE | `/api/v1/families/{id}` | 详情 / 改名 / 解散 |
