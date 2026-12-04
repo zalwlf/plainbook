@@ -15,7 +15,10 @@
   var TIMEOUT = 15000;
 
   /* ---------- 接口地址 ----------
-     默认与页面同源（Spring 直接托管前端），页面另开静态服务器时回落到本机 8080。 */
+     默认与页面同源：前端打包在 jar 里、与接口同一个服务，
+     无论直连 8080 还是经 nginx 80/443 反代，同源地址都正确。
+     页面从文件系统直接打开时回落本机 8080；线上要指向别的后端时，
+     写 localStorage['jianji.apiBase.v1'] 覆盖。 */
   function resolveBase() {
     var override = null;
     try { override = localStorage.getItem(BASE_KEY); } catch (e) {}
@@ -23,8 +26,7 @@
 
     var loc = global.location || {}, protocol = loc.protocol || '';
     if (protocol === 'http:' || protocol === 'https:') {
-      if (String(loc.port) === '8080') return loc.origin + '/api/v1';
-      return protocol + '//' + (loc.hostname || 'localhost') + ':8080/api/v1';
+      return loc.origin + '/api/v1';
     }
     return 'http://localhost:8080/api/v1';
   }
