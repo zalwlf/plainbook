@@ -95,10 +95,26 @@ def main():
     }, token=token, expect=200)
     check("类型+标签一起改", upd2["type"] == "income" and upd2["tagId"] == itag)
 
-    # ---- 成员改归属 ----
+    # ---- 归属权限：账目只能改/删自己的 ----
     other = members[1]["id"] if len(members) > 1 else mid
-    st, upd3 = req("PATCH", "/records/%s" % rid, {"memberId": other}, token=token, expect=200)
-    check("改成员归属", upd3["memberId"] == other)
+    st, _ = req("PATCH", "/records/%s" % rid, {"memberId": other}, token=token)
+    check("改归属到他人名下 400", st == 400)
+
+    st, auth2 = req("POST", "/auth/login", {"username": "taitai", "password": "123456"}, expect=200)
+    token2 = auth2["accessToken"]
+    my_mid2 = next(m["id"] for m in members if m["userId"] == auth2["user"]["id"])
+    st, rec2 = req("POST", "/families/%s/records" % fid, {
+        "memberId": my_mid2, "tagId": etag, "type": "expense",
+        "amount": 10.0, "date": "2026-12-02", "note": "ta记的"
+    }, token=token2, expect=201)
+    check("另一成员记一笔", st == 201)
+    st, _ = req("PATCH", "/records/%s" % rec2["id"], {"amount": 99}, token=token)
+    check("改他人账目 403", st == 403)
+    st, _ = req("DELETE", "/records/%s" % rec2["id"], token=token)
+    check("删他人账目 403", st == 403)
+    st, upd4 = req("PATCH", "/records/%s" % rec2["id"], {"amount": 99}, token=token2, expect=200)
+    check("改自己账目 200", st == 200 and upd4["amount"] == 99)
+    req("DELETE", "/records/%s" % rec2["id"], token=token2, expect=204)
 
     # ---- 统计接口按功能拆分：每个接口独立断言 ----
     st, sm = req("GET", "/families/%s/statistics/summary?range=all" % fid, token=token, expect=200)

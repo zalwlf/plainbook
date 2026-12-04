@@ -380,15 +380,23 @@
         return '<img src="' + esc(src) + '" alt="凭证" data-viewimg="' + esc(src) + '">';
       }).join('') + '</div>' : '') +
       '<div style="display:flex;gap:8px"><button class="btn btn-block" data-act="close">关闭</button>' +
-      '<button class="btn btn-block btn-primary" data-act="edit">编辑</button>' +
-      '<button class="btn btn-block btn-danger" data-act="del">删除</button></div>';
+      (me && me.id && r.memberId === me.id
+        ? '<button class="btn btn-block btn-primary" data-act="edit">编辑</button>' +
+          '<button class="btn btn-block btn-danger" data-act="del">删除</button>'
+        : '') +
+      '</div>' +
+      (me && me.id && r.memberId === me.id ? '' :
+        '<div class="tiny muted" style="text-align:center;margin-top:10px">由 ' + esc(memberName(r.memberId)) +
+        ' 记录，仅本人可编辑或删除</div>');
     UI.sheet(html, function (el) {
       el.querySelector('[data-act=close]').onclick = function () {
         closeOverlays();
         if (back) setTimeout(back, 250);
       };
-      el.querySelector('[data-act=edit]').onclick = function () { openEditForm(r, back); };
-      el.querySelector('[data-act=del]').onclick = function () {
+      var editBtn = el.querySelector('[data-act=edit]');
+      if (editBtn) editBtn.onclick = function () { openEditForm(r, back); };
+      var delBtn = el.querySelector('[data-act=del]');
+      if (delBtn) delBtn.onclick = function () {
         closeOverlays();
         UI.confirm('删除账目', '删除后无法恢复，确定删除这笔 ' + U.money(r.amount) + ' 的记录吗？', function () {
           Model.removeRecord(r.id).then(function (res) {
@@ -429,7 +437,6 @@
       '<div class="field" style="margin-top:16px"><div class="field-label">金额</div>' +
       '<div class="money-row"><span class="money-cur">¥</span><input class="input-money mono-num" id="edAmount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off"></div></div>' +
       '<div class="field" style="margin-top:10px"><div class="field-label">标签</div><div class="tag-grid" id="edTagGrid"></div></div>' +
-      '<div class="field" style="margin-top:10px"><div class="field-label">成员</div><div class="chips" id="edMembers"></div></div>' +
       '<div class="field" style="margin-top:10px"><label class="field-label">日期</label><input type="hidden" id="edDate">' +
       '<button type="button" class="cal-trigger" id="edDateBtn"></button></div>' +
       '<div class="field" style="margin-top:10px"><label class="field-label">备注</label>' +
@@ -452,11 +459,6 @@
               '<span class="tn">' + esc(t.name) + '</span></button>';
           }).join('') || '<div class="tiny muted" style="grid-column:1/-1">该类型下还没有标签，请到「账户 → 标签管理」添加</div>';
         }
-        function drawMembers() {
-          $('edMembers').innerHTML = members().map(function (m) {
-            return '<button class="chip ' + (ed.memberId === m.id ? 'on' : '') + '" data-edm="' + m.id + '">' + esc(m.name) + '</button>';
-          }).join('');
-        }
         function drawDateBtn() {
           var today = U.dateStr();
           $('edDateBtn').innerHTML =
@@ -478,7 +480,7 @@
             b.onclick = function () { ed.images.splice(Number(b.getAttribute('data-edrm')), 1); drawImgs(); };
           });
         }
-        drawTags(); drawMembers(); drawDateBtn(); drawImgs();
+        drawTags(); drawDateBtn(); drawImgs();
 
         $('edType').querySelectorAll('button').forEach(function (b) {
           b.onclick = function () {
@@ -490,10 +492,6 @@
         $('edTagGrid').addEventListener('click', function (e) {
           var btn = e.target.closest('[data-edtag]'); if (!btn) return;
           ed.tagId = btn.getAttribute('data-edtag'); drawTags();
-        });
-        $('edMembers').addEventListener('click', function (e) {
-          var btn = e.target.closest('[data-edm]'); if (!btn) return;
-          ed.memberId = btn.getAttribute('data-edm'); drawMembers();
         });
         $('edDateBtn').onclick = function () {
           Cal.pickDay({ value: ed.date, dots: recordDots(), title: '选择记账日期',

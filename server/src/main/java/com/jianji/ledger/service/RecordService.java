@@ -121,12 +121,15 @@ public class RecordService {
     }
 
     /**
-     * 编辑账目：只更新传入的字段。类型与标签必须一致，标签必须属于该家庭。
+     * 编辑账目：只更新传入的字段。仅记账人本人可编辑（含归属），类型与标签必须一致，标签必须属于该家庭。
      */
     @Transactional
     public RecordResponse update(String userId, String recordId, UpdateRecordRequest request) {
         LedgerRecordEntity record = requireRecord(recordId);
-        guard.requireMember(record.familyId, userId);
+        FamilyMemberEntity self = guard.requireMember(record.familyId, userId);
+        if (!record.memberId.equals(self.id)) {
+            throw ApiException.forbidden("只能修改自己记的账目");
+        }
 
         RecordType type = request.type() == null ? record.type
                 : com.jianji.ledger.common.RecordType.fromCode(request.type());
@@ -135,6 +138,9 @@ public class RecordService {
         }
         String memberId = request.memberId() == null ? record.memberId : request.memberId();
         FamilyMemberEntity member = guard.requireMemberById(record.familyId, memberId);
+        if (!member.id.equals(self.id)) {
+            throw ApiException.badRequest("账目归属不能改到其他成员名下");
+        }
         String tagId = request.tagId() == null ? record.tagId : request.tagId();
         TagEntity tag = tagMapper.findById(tagId)
                 .filter(candidate -> candidate.familyId.equals(record.familyId))
@@ -180,7 +186,10 @@ public class RecordService {
     @Transactional
     public void delete(String userId, String recordId) {
         LedgerRecordEntity record = requireRecord(recordId);
-        guard.requireMember(record.familyId, userId);
+        FamilyMemberEntity self = guard.requireMember(record.familyId, userId);
+        if (!record.memberId.equals(self.id)) {
+            throw ApiException.forbidden("只能删除自己记的账目");
+        }
         recordMapper.deleteById(recordId);
     }
 
