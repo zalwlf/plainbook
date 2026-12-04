@@ -1,0 +1,155 @@
+/* ==========================================================
+   简记 · iOS 风格日期选择器  calendar.css
+   与 theme.css 共享设计变量；层级高于抽屉(95)/弹层(90)/详情(60)
+   ========================================================== */
+.cal-mask{
+  position:absolute;inset:0;z-index:110;background:rgba(20,24,38,.34);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  opacity:0;pointer-events:none;transition:opacity .32s var(--ease);
+}
+.cal-mask.show{opacity:1;pointer-events:auto}
+.cal-panel{
+  position:absolute;left:0;right:0;bottom:0;z-index:120;background:#fff;
+  border-radius:26px 26px 0 0;padding:0 16px max(18px,var(--sab));
+  box-shadow:0 -10px 44px rgba(16,24,40,.15);
+  transform:translateY(103%);transition:transform .42s var(--ease);
+  max-height:92%;overflow-y:auto;overscroll-behavior:contain;
+}
+.cal-panel.show{transform:translateY(0)}
+
+.cal-handle{width:36px;height:4px;border-radius:2px;background:var(--sep-strong);margin:9px auto 4px}
+.cal-top{display:flex;align-items:center;justify-content:space-between;gap:8px;height:44px}
+.cal-top .cal-title{font-size:15.5px;font-weight:700;letter-spacing:-.3px}
+.cal-top button{font-size:14px;font-weight:600;min-width:54px}
+.cal-cancel{color:var(--text-2);text-align:left}
+.cal-done{color:var(--blue);text-align:right;font-weight:700!important}
+.cal-done:active,.cal-cancel:active{opacity:.6}
+.cal-sub{
+  display:flex;align-items:center;justify-content:center;min-height:33px;
+  font-size:12.5px;font-weight:660;color:var(--blue);background:var(--blue-soft);
+  border-radius:11px;padding:7px 10px;margin:2px 0 12px;line-height:1.35;text-align:center;
+}
+.cal-sub.muted{color:var(--text-2);background:var(--surface-2);font-weight:560}
+
+.cal-nav{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+.cal-arrow{
+  width:32px;height:32px;border-radius:10px;background:var(--fill);color:var(--text-2);
+  display:flex;align-items:center;justify-content:center;flex:none;transition:all .2s var(--ease);
+}
+.cal-arrow:active{transform:scale(.9);background:var(--blue-soft);color:var(--blue)}
+.cal-arrow svg{width:17px;height:17px}
+.cal-nav-title{
+  flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;
+  height:32px;border-radius:10px;font-size:16px;font-weight:700;letter-spacing:-.3px;color:var(--text);
+}
+button.cal-nav-title:active{background:var(--fill)}
+.cal-caret{font-size:11px;color:var(--blue);transform:translateY(-1px)}
+.cal-today-btn{
+  height:30px;padding:0 11px;border-radius:9px;background:var(--blue-soft);color:var(--blue);
+  font-size:11.5px;font-weight:680;flex:none;
+}
+.cal-today-btn:active{transform:scale(.94)}
+
+.cal-week{display:grid;grid-template-columns:repeat(7,1fr);margin:2px 0 3px}
+.cal-week span{text-align:center;font-size:11px;font-weight:650;color:var(--text-3);padding:5px 0}
+.cal-week span.wk{color:var(--blue);opacity:.6}
+
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:41px}
+.cal-grid.anim-l .cal-cell{animation:calInL .28s var(--ease) both}
+.cal-grid.anim-r .cal-cell{animation:calInR .28s var(--ease) both}
+@keyframes calInL{from{opacity:0;transform:translateX(9px)}to{opacity:1;transform:none}}
+@keyframes calInR{from{opacity:0;transform:translateX(-9px)}to{opacity:1;transform:none}}
+
+.cal-cell{position:relative;display:flex;align-items:center;justify-content:center;min-width:0}
+.cal-cell.in-r::before{content:"";position:absolute;left:0;right:0;top:2px;bottom:2px;background:var(--blue-soft);z-index:0}
+.cal-cell.r-start::before{left:50%;border-radius:21px 0 0 21px}
+.cal-cell.r-end::before{right:50%;border-radius:0 21px 21px 0}
+.cal-cell.r-start.r-end::before{display:none}
+.cal-day{
+  position:relative;z-index:1;width:36px;height:36px;border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:14.5px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;
+  transition:background .2s var(--ease),color .2s,transform .2s var(--ease);
+}
+.cal-day:active{transform:scale(.86)}
+.cal-day .cal-num{line-height:1.05}
+.cal-cell.other .cal-day{color:var(--text-3);opacity:.5}
+.cal-cell.wk .cal-day:not(.sel){color:var(--text-2)}
+.cal-day.today:not(.sel){color:var(--blue);font-weight:750}
+.cal-day.today:not(.sel)::after{
+  content:"";position:absolute;bottom:4px;width:3px;height:3px;border-radius:50%;background:var(--blue);
+}
+.cal-day.sel{background:var(--blue);color:#fff;font-weight:720;box-shadow:0 4px 12px rgba(0,122,255,.34)}
+.cal-day.sel::after{display:none}
+.cal-dot{position:absolute;bottom:3px;width:3px;height:3px;border-radius:50%;background:var(--blue);opacity:.5}
+.cal-day.today:not(.sel) .cal-dot{bottom:8px}
+.cal-day.sel .cal-dot{background:#fff;opacity:.95}
+
+.cal-quick{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0 4px}
+.cal-quick button{
+  height:29px;padding:0 11px;border-radius:9px;background:var(--fill);color:var(--text-2);
+  font-size:11.5px;font-weight:620;transition:all .2s var(--ease);
+}
+.cal-quick button:active{background:var(--blue);color:#fff;transform:scale(.94)}
+.cal-quick button.warn{background:var(--red-soft);color:var(--red)}
+.cal-foot-note{
+  display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;
+  font-size:10.5px;color:var(--text-3);margin-top:11px;text-align:center;
+}
+.cal-foot-note i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--blue);opacity:.55;margin-right:4px;vertical-align:middle}
+
+/* 月份 / 年份宫格 */
+.cal-picker{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:9px 0 4px}
+.cal-picker button{
+  height:52px;border-radius:14px;background:var(--surface-2);color:var(--text);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  font-size:14.5px;font-weight:650;transition:all .2s var(--ease);
+}
+.cal-picker button:active{transform:scale(.94)}
+.cal-picker button.on{background:var(--blue);color:#fff;box-shadow:0 6px 16px rgba(0,122,255,.28)}
+.cal-picker button small{font-size:9.5px;font-weight:600;opacity:.6}
+.cal-picker button.future{opacity:.42}
+
+/* ============ 页面内的日期触发器（替代原生 input） ============ */
+.cal-trigger{
+  display:flex;align-items:center;gap:11px;width:100%;text-align:left;
+  background:var(--surface-2);border:1px solid var(--sep);border-radius:13px;padding:10px 12px;
+  transition:all .2s var(--ease);
+}
+.cal-trigger:active{transform:scale(.985);border-color:var(--blue);background:var(--blue-soft)}
+.ct-ico{
+  width:34px;height:34px;border-radius:10px;background:var(--blue-soft);color:var(--blue);
+  display:flex;align-items:center;justify-content:center;font-size:17px;flex:none;
+}
+.ct-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ct-label{font-size:10.5px;color:var(--text-3);font-weight:620}
+.ct-value{
+  font-size:14.5px;font-weight:680;letter-spacing:-.2px;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;
+}
+.cal-trigger.empty .ct-value{color:var(--text-3);font-weight:560}
+.cal-trigger .chev{font-size:18px}
+.ct-tag{font-size:10px;font-weight:680;color:var(--blue);background:var(--blue-soft);padding:3px 8px;border-radius:7px;flex:none}
+
+/* 筛选抽屉 / 统计详情里的紧凑排版 */
+.time-extra .cal-trigger{background:#fff;border-color:var(--sep);margin-bottom:8px}
+.time-extra .cal-trigger:last-child{margin-bottom:0}
+.cal-pager{display:flex;align-items:center;gap:6px;margin-top:9px}
+.cal-pager button{
+  flex:1;height:30px;border-radius:9px;background:var(--fill);color:var(--text-2);
+  font-size:11.5px;font-weight:640;transition:all .2s var(--ease);
+}
+.cal-pager button:active{transform:scale(.95)}
+.cal-pager button.on{background:var(--blue);color:#fff}
+.cal-stack .cal-trigger{margin-bottom:7px}
+.cal-stack .cal-trigger:last-child{margin-bottom:0}
+.cal-stack .ct-ico{width:32px;height:32px;font-size:16px}
+.cal-stack .ct-value{font-size:14px}
+.te-hint{margin-top:9px}
+
+@media(max-width:559px){
+  .cal-panel{padding-left:14px;padding-right:14px}
+}
+@media print{
+  .cal-mask,.cal-panel{display:none!important}
+}

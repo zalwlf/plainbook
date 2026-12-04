@@ -1,0 +1,10 @@
+# 开发环境：直接读源码目录的静态资源，改完 js/css 刷新浏览器即可，不必重新打包。
+spring:
+  web:
+    resources:
+      static-locations: file:${user.dir}/src/main/resources/static/
+
+logging:
+  level:
+    com.jianji.ledger: DEBUG
+    org.hibernate.SQL: DEBUG

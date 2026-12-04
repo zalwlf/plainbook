@@ -1,0 +1,49 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: jianji-ledger
+  datasource:
+    url: jdbc:h2:file:./data/jianji;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  web:
+    resources:
+      # 静态资源默认取 classpath:/static/，页面就在 src/main/resources/static 下
+      cache:
+        cachecontrol:
+          # 只要 ETag 校验，不按时间强缓存：改完页面刷新即生效，代价是一次 304
+          no-cache: true
+
+jianji:
+  jwt:
+    # 生产环境务必通过环境变量覆盖，长度不少于 32 字节
+    secret: ${JIANJI_JWT_SECRET:jianji-local-dev-only-secret-please-override-in-production}
+    issuer: jianji-ledger
+    access-token-ttl: 2h
+  demo-data:
+    # 内置测试账号与数据：库为空时首次启动写入，前端不展示。
+    # 交付前用 JIANJI_DEMO_DATA_ENABLED=false 关闭，并删掉 data/ 目录清除已有数据
+    enabled: true
+  cors:
+    allowed-origin-patterns: http://localhost:*,http://127.0.0.1:*,null
+
+logging:
+  level:
+    root: INFO
+    com.jianji.ledger: INFO
+    org.hibernate.SQL: WARN

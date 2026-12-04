@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#F2F2F7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="简记">
+<meta name="format-detection" content="telephone=no">
+<title>简记 · 记账</title>
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/h5.css">
+<link rel="stylesheet" href="css/calendar.css">
+</head>
+<body>
+<div class="app" id="app">
+
+    <main class="app-main" id="appMain">
+
+      <!-- ============ 首页 · 统计 ============ -->
+      <section class="view on" id="view-home">
+        <div class="page-head">
+          <div><h1>统计</h1><div class="ph-sub" id="homeSub">家庭收支一目了然</div></div>
+          <button class="ph-act" id="familyChip">—</button>
+        </div>
+
+        <!-- 楼层 1：筛选 -->
+        <div class="filter-bar">
+          <div class="filter-sum" id="filterSum"></div>
+          <button class="filter-btn" id="openFilter">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M4.5 8h7M6.5 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            筛选<span class="badge-dot hide" id="filterBadge">0</span>
+          </button>
+        </div>
+
+        <!-- 楼层 2：环形图（点击卡片进入统计详情） -->
+        <div class="card donut-card" id="donutCard"></div>
+
+        <!-- 楼层 3：明细 -->
+        <div class="sec-head">
+          <h3>账目明细</h3>
+          <button class="sh-link" id="viewAll">查看全部 <span id="detailCount"></span> →</button>
+        </div>
+        <div class="list-card" id="detailList"></div>
+
+        <!-- 楼层 4：排行榜 -->
+        <div class="sec-head"><h3 id="rankTitle">支出排行榜</h3><span class="card-sub">受顶部筛选控制</span></div>
+        <div class="card" id="rankCard"></div>
+
+        <!-- 楼层 5：按家庭成员汇总 -->
+        <div class="sec-head"><h3>按家庭成员汇总</h3>
+          <button class="sh-link" id="memMore">查看详情 →</button>
+        </div>
+        <div class="card" id="memSummary"></div>
+
+        <div style="height:14px"></div>
+      </section>
+
+      <!-- ============ 记一笔 ============ -->
+      <section class="view" id="view-add">
+        <div class="page-head"><div><h1>记一笔</h1><div class="ph-sub" id="addSub">花了几秒，记下这一笔</div></div>
+          <button class="ph-act" id="addFamilyChip">—</button>
+        </div>
+
+        <div class="card" style="margin-bottom:13px">
+          <div class="seg" id="addType" style="margin-bottom:18px">
+            <button data-type="expense" class="on">支出</button>
+            <button data-type="income">收入</button>
+          </div>
+          <div class="field-label">金额</div>
+          <div class="money-row"><span class="money-cur">¥</span><input class="input-money mono-num" id="amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:13px">
+          <div class="card-head" style="margin-bottom:12px"><h3 class="card-title">选择标签</h3><span class="card-sub" id="tagHint">支出</span></div>
+          <div class="tag-grid" id="tagGrid"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:13px">
+          <div class="field" style="margin-bottom:14px">
+            <label class="field-label">日期</label>
+            <input type="hidden" id="recDate">
+            <button type="button" class="cal-trigger" id="recDateBtn"></button>
+          </div>
+          <div class="field" style="margin-bottom:12px">
+            <label class="field-label">备注</label>
+            <textarea class="textarea" id="recNote" placeholder="写点什么，方便以后想起来…"></textarea>
+          </div>
+          <div>
+            <label class="field-label">图片凭证（可选，最多 3 张）</label>
+            <div class="img-grid" id="imgGrid"></div>
+            <input type="file" id="imgInput" accept="image/*" multiple class="hide">
+          </div>
+        </div>
+
+        <div class="save-wrap"><button class="btn btn-primary btn-block btn-lg" id="saveBtn">保存这一笔</button></div>
+        <div style="height:10px"></div>
+      </section>
+
+      <!-- ============ 账户 ============ -->
+      <section class="view" id="view-me">
+        <div class="page-head"><div><h1>账户</h1><div class="ph-sub">家庭、成员与标签管理</div></div></div>
+
+        <div class="me-head">
+          <div class="me-av" id="meAv">陈</div>
+          <div style="min-width:0"><div class="me-name" id="meName">—</div><div class="me-sub" id="meSub">—</div></div>
+        </div>
+
+        <div class="asset-card">
+          <div class="a-k" id="assetLabel">当前家庭净资产</div>
+          <div class="a-v" id="assetValue">¥0.00</div>
+          <div class="a-s" id="assetSub">共 0 笔账目</div>
+        </div>
+
+        <div class="sec-head"><h3>当前家庭</h3><span class="card-sub" id="familyCount">已创建 0 / 5</span></div>
+        <div class="card fam-card" id="currentFamCard">
+          <div class="between">
+            <div class="row" style="min-width:0">
+              <div class="fam-ico">🏠</div>
+              <div style="min-width:0"><div class="fam-name" id="famName">—</div><div class="fam-meta" id="famMeta">—</div></div>
+            </div>
+            <span class="role-pill" id="famRole">创建者</span>
+          </div>
+        </div>
+
+        <div class="sec-head"><h3>我的家庭</h3><span class="card-sub">点击切换当前账本</span></div>
+        <div class="card card-tight" id="familyList"></div>
+
+        <div class="sec-head"><h3>家庭与账本</h3></div>
+        <div class="me-links" id="manageLinks">
+          <div class="me-link" data-link="create"><div class="ml-ico">＋</div><span style="flex:1">创建家庭</span><span class="chev">›</span></div>
+          <div class="me-link" data-link="join"><div class="ml-ico">📨</div><span style="flex:1">扫码 / 邀请码加入家庭</span><span class="chev">›</span></div>
+          <div class="me-link" data-link="manage"><div class="ml-ico">⚙</div><span style="flex:1">管理当前家庭（成员 · 邀请）</span><span class="chev">›</span></div>
+          <div class="me-link" data-link="tags"><div class="ml-ico">🏷️</div><span style="flex:1">标签管理</span><span class="chev">›</span></div>
+          <div class="me-link" data-link="export"><div class="ml-ico">📄</div><span style="flex:1">导出报告</span><span class="chev">›</span></div>
+        </div>
+
+        <div class="me-links" style="margin-top:14px">
+          <div class="me-link danger" data-link="logout"><div class="ml-ico" style="background:var(--red-soft);color:var(--red)">⇥</div><span style="flex:1">退出登录</span><span class="chev">›</span></div>
+        </div>
+        <div style="height:12px"></div>
+      </section>
+    </main>
+
+    <!-- ============ 统计详情（全屏浮层，独立筛选） ============ -->
+    <section class="detail-view" id="detailView">
+      <div class="dv-head">
+        <button class="dv-back" id="detailBack">‹ 返回</button>
+        <div class="dv-title">统计详情</div>
+        <button class="dv-export" id="detailExport">导出</button>
+      </div>
+      <div class="dv-body" id="dvBody">
+        <div class="dv-filter card" id="dFilterBox"></div>
+        <div id="dContent"></div>
+      </div>
+    </section>
+
+    <!-- ============ 成员统计（独立筛选：成员 / 时间 / 类型 / 标签） ============ -->
+    <section class="detail-view" id="memView">
+      <div class="dv-head">
+        <button class="dv-back" id="memBack">‹ 返回</button>
+        <div class="dv-title">成员统计</div>
+        <div class="dv-export"></div>
+      </div>
+      <div class="dv-body" id="memBody">
+        <div class="dv-filter card" id="mFilterBox"></div>
+        <div id="mContent"></div>
+      </div>
+    </section>
+
+    <!-- 底部 3 菜单 -->
+    <nav class="tabbar" id="tabbar">
+      <button class="tab on" data-view="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><rect x="5" y="11" width="3.6" height="7" rx="1"/><rect x="10.2" y="6" width="3.6" height="12" rx="1"/><rect x="15.4" y="9" width="3.6" height="9" rx="1"/></svg>
+        <span>统计</span>
+      </button>
+      <button class="tab" data-view="add">
+        <span class="tab-plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span>记一笔</span>
+      </button>
+      <button class="tab" data-view="me">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.6-3.6 3.6-5.6 7.5-5.6s6.9 2 7.5 5.6"/></svg>
+        <span>账户</span>
+      </button>
+    </nav>
+
+    <!-- 左侧筛选抽屉 -->
+    <div class="mask" id="mask"></div>
+    <aside class="drawer" id="drawer">
+      <div class="drawer-head">
+        <div><div style="font-size:21px;font-weight:750;letter-spacing:-.5px">筛选</div></div>
+        <button class="btn btn-sm" id="closeDrawer" style="background:#fff">关闭</button>
+      </div>
+      <div class="drawer-body">
+        <div class="drawer-sec" data-sec="type"><h4>账目类型</h4><div class="seg" id="fType" data-dim="type"><button data-v="all" class="on">总览</button><button data-v="income">收入</button><button data-v="expense">支出</button></div></div>
+        <div class="drawer-sec" data-sec="range">
+          <h4>时间范围</h4>
+          <div class="seg seg-wrap" id="fRange" data-dim="range">
+            <button data-v="month">本月</button><button data-v="quarter" class="on">近3月</button>
+            <button data-v="year">本年</button><button data-v="all">全部</button>
+            <button data-v="monthpick">按月选</button><button data-v="yearpick">按年选</button>
+            <button data-v="custom">自定义</button>
+          </div>
+          <div id="fExtra"></div>
+        </div>
+        <div class="drawer-sec" data-sec="member"><h4>家庭成员</h4><div class="chips" id="fMembers"></div></div>
+      </div>
+      <div class="drawer-foot">
+        <button class="btn" id="resetFilter">重置</button>
+        <button class="btn btn-primary" id="applyFilter">完成</button>
+      </div>
+    </aside>
+
+    <div class="sheet" id="sheet"></div>
+    <div class="mask" id="modal-mask"></div>
+    <div class="dialog" id="modal-box"></div>
+    <div class="toast" id="toast"></div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/qrcode.js"></script>
+<script src="js/calendar.js"></script>
+<script src="js/export.js"></script>
+<script src="js/h5.js"></script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#F2F2F7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="简记">
+<meta name="format-detection" content="telephone=no">
+<title>简记 · 家庭记账</title>
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/h5.css">
+<link rel="stylesheet" href="css/auth.css">
+</head>
+<body>
+<div class="app" id="app">
+    <main class="auth-main" id="authMain">
+
+      <!-- 品牌 -->
+      <header class="auth-brand">
+        <div class="ab-logo">简</div>
+        <div class="ab-txt"><b>简记</b><i>FAMILY LEDGER</i></div>
+        <div class="ab-tag" id="brandTag">登录一次，长期记住</div>
+      </header>
+
+      <!-- 主标题 -->
+      <section class="auth-hero">
+        <h1 id="heroTitle">把日子，<br>记成一本<em>干净</em>的账。</h1>
+        <p id="heroSub">为家庭设计的轻量记账。创建账号、建立家庭、邀请成员，全家记在同一本账上。</p>
+        <div class="auth-feats" id="heroFeats">
+          <div class="af-item"><span>👤</span>免重复登录</div>
+          <div class="af-item"><span>🏠</span>多家庭账本</div>
+          <div class="af-item"><span>📨</span>邀请码加入</div>
+          <div class="af-item"><span>📊</span>收支统计</div>
+        </div>
+      </section>
+
+      <div id="inviteTip"></div>
+
+      <!-- 登录 / 创建用户 -->
+      <section class="auth-card" id="authCard">
+        <div class="seg" id="authTabs">
+          <button type="button" data-tab="login" class="on">登录</button>
+          <button type="button" data-tab="reg">创建用户</button>
+        </div>
+
+        <h2 id="gateTitle">欢迎回来</h2>
+        <p class="g-sub" id="gateSub">登录后自动进入当前家庭。</p>
+
+        <form id="authForm" autocomplete="off">
+          <div class="field hide" id="nameField">
+            <label class="field-label" for="regName">昵称（家庭成员看到的名字）</label>
+            <input class="input" id="regName" type="text" placeholder="例如：陈先生" maxlength="12" autocomplete="nickname">
+          </div>
+          <div class="field" id="userField">
+            <label class="field-label" for="username">账号</label>
+            <input class="input" id="username" type="text" placeholder="2 位以上的账号" autocomplete="username" autocapitalize="none" spellcheck="false">
+          </div>
+          <div class="field" id="passField">
+            <label class="field-label" for="password">密码</label>
+            <input class="input" id="password" type="password" placeholder="至少 6 位" autocomplete="current-password">
+          </div>
+          <button class="btn btn-primary btn-block btn-lg" id="submitBtn" type="submit">登录</button>
+        </form>
+        <button class="btn btn-ghost btn-block btn-sm hide" id="switchBtn">切换账号 / 退出当前登录</button>
+      </section>
+    </main>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+  var stay = params.get('portal') === '1';
+
+  /* 扫码 / 邀请链接：先存起来，登录或注册成功后自动加入该家庭 */
+  var inviteCode = Model.cleanInvite(params.get('invite') || '');
+  if (inviteCode) {
+    Auth.setPendingInvite({ code: inviteCode, fn: params.get('fn') || '', owner: params.get('owner') || '' });
+    $('inviteTip').innerHTML = '<div class="invite-tip"><div class="ii">📨</div><div>你收到一份家庭邀请 <strong>' + U.esc(inviteCode) + '</strong>' +
+      (params.get('fn') ? '（' + U.esc(params.get('fn')) + '）' : '') + '，登录或创建用户后会自动加入。</div></div>';
+  }
+
+  /* 有令牌才算已登录：只剩资料没有令牌时按未登录处理 */
+  var sess = Api.hasSession() ? Auth.user() : null;
+  if (sess && !stay) { location.replace('h5.html'); return; }
+
+  var tab = 'login';
+  var submitting = false;
+  function syncTab(){
+    $('authTabs').querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
+    $('nameField').classList.toggle('hide', tab !== 'reg');
+    $('password').setAttribute('autocomplete', tab === 'reg' ? 'new-password' : 'current-password');
+    if (sess){
+      $('submitBtn').textContent = '直接进入记账';
+      return;
+    }
+    $('gateTitle').textContent = tab === 'login' ? '欢迎回来' : '创建你的账号';
+    $('gateSub').textContent = tab === 'login'
+      ? '登录后自动进入当前家庭。'
+      : '创建后可在「账户」里建立家庭，或填写邀请码加入已有家庭。';
+    $('submitBtn').textContent = tab === 'login' ? '登录' : '创建并进入';
+  }
+
+  /* 切换登录 / 创建用户；已登录时切到注册需先退出，否则提交会被「直接进入」吞掉 */
+  function goTab(next){
+    if (sess && next === 'reg') clearSession();
+    tab = next; syncTab();
+  }
+  $('authTabs').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-tab]'); if(!b) return;
+    goTab(b.getAttribute('data-tab'));
+  });
+
+  function renderWelcome(){
+    if(!sess) return;
+    $('brandTag').textContent = '已登录 · ' + sess.name;
+    $('heroTitle').innerHTML = '欢迎回来，<br><em>' + U.esc(sess.name) + '</em>。';
+    /* 已登录时标题已经说明一切，说明性小字全部收起，避免同义重复 */
+    $('heroSub').classList.add('hide');
+    $('heroFeats').classList.add('hide');
+    $('authTabs').classList.add('hide');
+    $('gateTitle').textContent = '你已登录';
+    $('gateSub').classList.add('hide');
+    $('username').value = sess.username;
+    $('userField').classList.add('hide');
+    $('passField').classList.add('hide');
+    $('submitBtn').textContent = '直接进入记账';
+    $('switchBtn').classList.remove('hide');
+  }
+  renderWelcome();
+
+  function go(){ location.href = 'h5.html'; }
+
+  $('authForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (sess) { go(); return; }
+    var u = $('username').value.trim(), p = $('password').value;
+    if (!u) { UI.toast('请填写账号'); $('username').focus(); return; }
+    if (!p) { UI.toast('请填写密码'); $('password').focus(); return; }
+    if (submitting) return;
+
+    var btn = $('submitBtn'), label = btn.textContent;
+    submitting = true;
+    btn.disabled = true;
+    btn.textContent = tab === 'login' ? '登录中…' : '创建中…';
+
+    var task;
+    if (tab === 'login') {
+      task = Auth.login(u, p);
+    } else {
+      var name = $('regName').value.trim();
+      if (!name) {
+        restore();
+        UI.toast('请填写昵称'); $('regName').focus(); return;
+      }
+      task = Model.addUser(u, p, name);
+    }
+
+    function restore() {
+      submitting = false;
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+
+    task.then(function (res) {
+      restore();
+      if (!res.ok) {
+        UI.toast(res.msg);
+        if (tab === 'login') $('password').select();
+        return;
+      }
+      if (tab === 'reg') {
+        UI.toast('账号创建成功');
+        setTimeout(go, 350);
+      } else {
+        go();
+      }
+    });
+  });
+
+  /* 退出当前登录并把界面恢复到未登录态（供「切换账号」与「创建用户」共用） */
+  function clearSession(){
+    Auth.logout(); sess = null;
+    $('password').value = ''; $('username').value = ''; $('regName').value = '';
+    $('switchBtn').classList.add('hide');
+    $('brandTag').textContent = '登录一次，长期记住';
+    $('heroTitle').innerHTML = '把日子，<br>记成一本<em>干净</em>的账。';
+    $('heroSub').textContent = '为家庭设计的轻量记账。创建账号、建立家庭、邀请成员，全家记在同一本账上。';
+    $('heroSub').classList.remove('hide');
+    $('gateSub').classList.remove('hide');
+    $('heroFeats').classList.remove('hide');
+    $('authTabs').classList.remove('hide');
+    $('userField').classList.remove('hide');
+    $('passField').classList.remove('hide');
+    tab = 'login'; syncTab();
+    /* 保留 portal=1，避免刷新后又被「已登录」逻辑弹回 h5 */
+    try { history.replaceState(null, '', location.pathname + '?portal=1'); } catch(err) {}
+    $('authMain').scrollTop = 0;
+  }
+
+  $('switchBtn').addEventListener('click', clearSession);
+})();
+</script>
+</body>
+</html>

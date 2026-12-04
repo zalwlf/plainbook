@@ -1,0 +1,20 @@
+# Build artifacts
+server/target/
+*.jar
+
+# Runtime data (H2 database, logs)
+server/data/
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python test cache
+__pycache__/
+*.pyc

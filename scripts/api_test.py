@@ -1,0 +1,165 @@
+# -*- coding: utf-8 -*-
+"""简记 API 全链路回归：登录 → 记账 → 编辑(PATCH) → 统计联动 → 标签/成员/日历 → 删除。"""
+import json
+import urllib.request
+import urllib.error
+
+BASE = "http://localhost:8080/api/v1"
+PASS = 0
+FAIL = []
+
+
+def req(method, path, body=None, token=None, expect=None):
+    url = BASE + path
+    data = json.dumps(body).encode() if body is not None else None
+    r = urllib.request.Request(url, data=data, method=method)
+    r.add_header("Content-Type", "application/json")
+    if token:
+        r.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(r) as resp:
+            status = resp.status
+            raw = resp.read().decode()
+    except urllib.error.HTTPError as e:
+        status = e.code
+        raw = e.read().decode()
+    try:
+        payload = json.loads(raw) if raw else None
+    except Exception:
+        payload = raw
+    if expect is not None and status != expect:
+        raise AssertionError("%s %s -> %s (expect %s): %s" % (method, path, status, expect, raw[:300]))
+    return status, payload
+
+
+def check(name, cond, detail=""):
+    global PASS
+    if cond:
+        PASS += 1
+        print("  ok  %s" % name)
+    else:
+        FAIL.append(name)
+        print("FAIL  %s  %s" % (name, detail))
+
+
+def main():
+    # ---- 登录 ----
+    st, auth = req("POST", "/auth/login", {"username": "demo", "password": "123456"}, expect=200)
+    token = auth["accessToken"]
+    check("登录成功", st == 200 and token)
+
+    st, fams = req("GET", "/families", token=token, expect=200)
+    fam = fams[0]
+    fid = fam["id"]
+    check("家庭列表", st == 200 and len(fams) > 0)
+
+    st, members = req("GET", "/families/%s/members" % fid, token=token, expect=200)
+    mid = members[0]["id"]
+    check("成员列表", st == 200 and len(members) > 0)
+
+    st, etags = req("GET", "/families/%s/tags?type=expense" % fid, token=token, expect=200)
+    st, itags = req("GET", "/families/%s/tags?type=income" % fid, token=token, expect=200)
+    check("标签带用量", "usageCount" in etags[0])
+    etag, itag = etags[0]["id"], itags[0]["id"]
+
+    # ---- 记账 ----
+    st, rec = req("POST", "/families/%s/records" % fid, {
+        "memberId": mid, "tagId": etag, "type": "expense",
+        "amount": 88.5, "date": "2026-12-01", "note": "编辑前备注"
+    }, token=token, expect=201)
+    rid = rec["id"]
+    check("记一笔", st == 201 and rec["amount"] == 88.5)
+
+    # ---- 编辑（部分字段 PATCH）----
+    st, upd = req("PATCH", "/records/%s" % rid, {
+        "amount": 123.45, "note": "编辑后备注", "date": "2026-12-03"
+    }, token=token, expect=200)
+    check("PATCH 部分字段", st == 200 and upd["amount"] == 123.45
+          and upd["note"] == "编辑后备注" and upd["date"] == "2026-12-03")
+
+    st, got = req("GET", "/records/%s" % rid, token=token, expect=200)
+    check("GET 详情生效", got["amount"] == 123.45 and got["tagId"] == etag
+          and got["memberId"] == mid)
+
+    # ---- 编辑校验 ----
+    st, _ = req("PATCH", "/records/%s" % rid, {"tagId": itag}, token=token)  # 类型仍为支出
+    check("标签类型不一致 400", st == 400)
+    st, _ = req("PATCH", "/records/%s" % rid, {"amount": 0}, token=token)
+    check("非法金额 400", st == 400)
+    st, _ = req("PATCH", "/records/%s" % rid, {"type": "income", "tagId": etag}, token=token)
+    check("标签类型不一致(改类型) 400", st == 400)
+
+    # ---- 类型+标签一起改 ----
+    st, upd2 = req("PATCH", "/records/%s" % rid, {
+        "type": "income", "tagId": itag, "amount": 66.0
+    }, token=token, expect=200)
+    check("类型+标签一起改", upd2["type"] == "income" and upd2["tagId"] == itag)
+
+    # ---- 成员改归属 ----
+    other = members[1]["id"] if len(members) > 1 else mid
+    st, upd3 = req("PATCH", "/records/%s" % rid, {"memberId": other}, token=token, expect=200)
+    check("改成员归属", upd3["memberId"] == other)
+
+    # ---- 统计接口按功能拆分：每个接口独立断言 ----
+    st, sm = req("GET", "/families/%s/statistics/summary?range=all" % fid, token=token, expect=200)
+    check("summary 接口（KPI 四项）", st == 200 and all(k in sm for k in ("income", "expense", "net", "count")), str(sm))
+    check("summary 笔数含新账", sm["count"] >= 1, str(sm["count"]))
+
+    st, comp = req("GET", "/families/%s/statistics/composition?range=all" % fid, token=token, expect=200)
+    check("composition 接口（支出/收入两侧）", st == 200
+          and isinstance(comp.get("expense"), list) and isinstance(comp.get("income"), list))
+    check("构成含新账标签", any(t["tagId"] == itag for t in comp["income"]), str(len(comp["income"])))
+    if comp["income"]:
+        vals = [t["value"] for t in comp["income"]]
+        check("构成按金额降序", vals == sorted(vals, reverse=True), str(vals))
+        check("构成含占比与笔数", all("ratio" in t and "count" in t for t in comp["income"]))
+
+    st, rk = req("GET", "/families/%s/statistics/rank?type=income&limit=1&range=all" % fid, token=token, expect=200)
+    check("rank 接口（单侧+截断）", st == 200 and isinstance(rk, list) and len(rk) <= 1, str(len(rk)))
+    st, _ = req("GET", "/families/%s/statistics/rank?range=all" % fid, token=token)
+    check("rank 缺 type 返回 400", st == 400, str(st))
+
+    st, mems = req("GET", "/families/%s/statistics/members?range=all" % fid, token=token, expect=200)
+    check("members 接口（按成员汇总）", st == 200 and isinstance(mems, list) and len(mems) >= 1
+          and all(k in mems[0] for k in ("memberId", "income", "expense", "net", "count")), str(len(mems)))
+
+    st, nw = req("GET", "/families/%s/statistics/net-worth" % fid, token=token, expect=200)
+    check("net-worth 接口（净资产）", st == 200 and all(k in nw for k in ("income", "expense", "net", "count")), str(nw))
+    st, nw_f = req("GET", "/families/%s/statistics/net-worth" % fid, token=token, expect=200)
+    check("净资产不受筛选影响（无筛选参数位）", nw == nw_f)
+    check("净资产=全部时间口径", nw["count"] == sm["count"], "%s vs %s" % (nw["count"], sm["count"]))
+
+    st, tr_y = req("GET", "/families/%s/statistics/trend?range=year" % fid, token=token, expect=200)
+    check("trend=本年12个月", len(tr_y) == 12
+          and tr_y[0]["month"].endswith("-01") and tr_y[-1]["month"].endswith("-12"),
+          str([m["month"] for m in tr_y]))
+    st, tr_q = req("GET", "/families/%s/statistics/trend?range=quarter" % fid, token=token, expect=200)
+    check("trend=近3月3个桶", len(tr_q) == 3, str(len(tr_q)))
+    st, tr_m = req("GET", "/families/%s/statistics/trend?range=month" % fid, token=token, expect=200)
+    check("trend=本月1个桶", len(tr_m) == 1, str(len(tr_m)))
+
+    st, mt = req("GET", "/families/%s/statistics/member-tags?range=all" % fid, token=token, expect=200)
+    check("member-tags 接口（成员×标签）", st == 200 and isinstance(mt, list))
+
+    # ---- 日历 ----
+    st, cal = req("GET", "/families/%s/records/calendar" % fid, token=token, expect=200)
+    check("日历接口", st == 200 and isinstance(cal, list))
+
+    # ---- 删除 ----
+    req("DELETE", "/records/%s" % rid, token=token, expect=204)
+    st, _ = req("GET", "/records/%s" % rid, token=token)
+    check("删除后 404", st == 404)
+
+    # ---- 无鉴权 ----
+    st, _ = req("GET", "/records/%s" % rid)
+    check("未携带令牌 401", st == 401)
+
+    print("\n%d passed, %d failed" % (PASS, len(FAIL)))
+    if FAIL:
+        for f in FAIL:
+            print("  FAILED:", f)
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
