@@ -307,3 +307,6 @@ body{background:#E9EDF4;display:flex;justify-content:center;align-items:stretch}
 @media(max-height:640px){
   .app-main{padding-top:max(14px,calc(var(--sat) + 4px))}
 }
+
+/* 启动遮罩：boot() 确认会话前隐藏整个应用，未登录 / 加载失败不闪露界面 */
+html.booting .app{visibility:hidden}

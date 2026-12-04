@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="简记">
 <meta name="format-detection" content="telephone=no">
+<script>/* 会话确认前隐藏应用外壳，未登录访问本页不应看到任何界面 */
+try { document.documentElement.classList.add('booting'); } catch (e) {}</script>
 <title>简记 · 记账</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
@@ -225,6 +227,7 @@
 <script src="js/store.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/qrcode.js"></script>
+<script src="js/jsqr.js"></script>
 <script src="js/calendar.js"></script>
 <script src="js/export.js"></script>
 <script src="js/h5.js"></script>

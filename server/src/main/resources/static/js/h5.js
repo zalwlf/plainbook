@@ -1123,8 +1123,13 @@
       });
   }
   function openScanner() {
-    if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      UI.toast('当前浏览器不支持扫码，请填写邀请码');
+    /* 摄像头只在安全上下文（https 或 localhost）开放：http 下所有浏览器都没有
+       navigator.mediaDevices，这与「浏览器不支持」是两回事，提示要分开说清。 */
+    var md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) {
+      UI.toast(!window.isSecureContext
+        ? '摄像头功能需要 HTTPS 访问，可改用邀请码或邀请链接'
+        : '当前浏览器不支持摄像头，请填写邀请码');
       return;
     }
     UI.sheet('<div class="sheet-sec-title">扫码加入家庭</div>' +
@@ -1138,21 +1143,42 @@
     var video = $('scanV'); if (!video) return;
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (stream) {
       scanStream = stream; video.srcObject = stream; video.play();
-      var detector;
-      try { detector = new BarcodeDetector({ formats: ['qr_code'] }); }
-      catch (e) { $('scanTip').textContent = '二维码识别不可用，请改用邀请码。'; return; }
+      /* Chrome/Android 有原生 BarcodeDetector；其余浏览器（含 iOS Safari）用内置 jsQR 逐帧解码 */
+      var detector = null;
+      try { if ('BarcodeDetector' in window) detector = new BarcodeDetector({ formats: ['qr_code'] }); }
+      catch (e) { detector = null; }
+      var canvas = document.createElement('canvas');
+      var ctx = canvas.getContext('2d', { willReadFrequently: true });
       $('scanTip').textContent = '对准二维码，识别中…';
+      function onCodes(codes) {
+        if (!codes || !codes.length) return;
+        clearInterval(timer); stopScan(); closeOverlays();
+        doJoin(codes[0].rawValue);
+      }
       var timer = setInterval(function () {
         if (!scanStream) { clearInterval(timer); return; }
         if (video.readyState < 2) return;
-        detector.detect(video).then(function (codes) {
-          if (!codes || !codes.length) return;
-          clearInterval(timer); stopScan(); closeOverlays();
-          doJoin(codes[0].rawValue);
-        }).catch(function () {});
+        if (detector) {
+          detector.detect(video).then(onCodes).catch(function () {});
+          return;
+        }
+        if (!window.jsQR) return;
+        var w = video.videoWidth, h = video.videoHeight;
+        if (!w || !h) return;
+        var scale = Math.min(1, 480 / w);
+        canvas.width = Math.round(w * scale);
+        canvas.height = Math.round(h * scale);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        var img;
+        try { img = ctx.getImageData(0, 0, canvas.width, canvas.height); }
+        catch (e) { return; }
+        var res = null;
+        try { res = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' }); }
+        catch (e) { return; }
+        onCodes(res ? [{ rawValue: res.data }] : null);
       }, 350);
     }).catch(function () {
-      $('scanTip').textContent = '无法访问摄像头（需 https 或 localhost 并授权），请改用邀请码。';
+      $('scanTip').textContent = '无法访问摄像头（需授权，且需 https 或 localhost），请改用邀请码。';
     });
   }
 
@@ -1585,6 +1611,20 @@
     });
   }
 
+  function bootErrorCard(msg) {
+    /* 启动失败不能跳 index.html：已登录时 index 会自动跳回来形成死循环。
+       会话令牌仍然有效，在页内给出重试入口即可。 */
+    var card = document.createElement('div');
+    card.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg,#f6f7f9);z-index:9999';
+    card.innerHTML = '<div style="text-align:center;padding:24px;max-width:320px">' +
+      '<div style="font-size:15px;font-weight:650;margin-bottom:8px">加载失败</div>' +
+      '<div style="font-size:13px;color:#888;margin-bottom:16px">' + esc(msg || '网络连接失败，请稍后重试') + '</div>' +
+      '<button id="bootRetry" style="padding:10px 28px;border:0;border-radius:10px;background:#2f6bff;color:#fff;font-size:14px;font-weight:600">重试</button>' +
+      '</div>';
+    document.body.appendChild(card);
+    card.querySelector('#bootRetry').onclick = function () { location.reload(); };
+  }
+
   function boot() {
     return Store.boot().then(function (alive) {
       if (!alive) { location.replace('index.html'); return; }
@@ -1601,6 +1641,7 @@
         setRecDate(U.dateStr());
         return refreshDots();   /* 日历打点按日汇总，先取一次 */
       }).then(function () {
+        document.documentElement.classList.remove('booting');
         renderAll();
         renderImages();   /* 首屏就渲染「＋ 上传」入口，否则第一次进入记一笔页没有添加入口 */
         if (!family) {
@@ -1609,7 +1650,7 @@
         }
       });
     }).catch(function (err) {
-      UI.toast((err && err.message) || '加载失败，请刷新重试');
+      bootErrorCard(err && err.message);
     });
   }
 
