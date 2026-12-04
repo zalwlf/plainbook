@@ -1,4 +1,4 @@
-# <img src="assets/icon-apple/jianji-icon-1024.png" width="28" align="top"> Plainbook · 家庭记账本
+# <img src="assets/icon/jianji-icon-1024.png" width="28" align="top"> Plainbook · 家庭记账本
 
 一款面向家庭的多人记账应用：一家人共用一个账本，每笔账记在谁头上清清楚楚，统计由服务端统一计算，全站只有一个数字来源。
 
