@@ -391,6 +391,13 @@
           return { ok: true, data: Model.family(familyId), oldCode: old };
         }).catch(fail);
     },
+    /* 修改密码：服务端验证原密码并吊销全部刷新令牌，改完需重新登录 */
+    changePassword: function (currentPassword, newPassword) {
+      return Api.post('/auth/change-password', { currentPassword: currentPassword, newPassword: newPassword })
+        .then(function () { return { ok: true }; })
+        .catch(fail);
+    },
+
     joinFamily: function (userId, code) {
       var clean = cleanCode(code);
       if (!/^[A-Z0-9]{6,9}$/.test(clean)) {

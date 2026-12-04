@@ -1031,6 +1031,48 @@
   }
 
   /* ---------- 创建家庭 ---------- */
+  /* ---------- 修改密码：验证原密码，改完全部会话重新登录 ---------- */
+  function openChangePassword() {
+    UI.sheet('<div class="sheet-sec-title">修改密码</div>' +
+      '<div class="sheet-sub">修改成功后所有已登录的设备都需要重新登录</div>' +
+      '<div class="field"><label class="field-label">原密码</label>' +
+      '<input class="input" id="cpOld" type="password" placeholder="输入当前使用的密码" autocomplete="current-password"></div>' +
+      '<div class="field"><label class="field-label">新密码（至少 6 位）</label>' +
+      '<input class="input" id="cpNew" type="password" placeholder="新密码" autocomplete="new-password"></div>' +
+      '<div class="field"><label class="field-label">确认新密码</label>' +
+      '<input class="input" id="cpNew2" type="password" placeholder="再输入一次新密码" autocomplete="new-password"></div>' +
+      '<button class="btn btn-primary btn-block btn-lg" id="doCp">保存并重新登录</button>' +
+      '<button class="btn btn-block" style="margin-top:8px" id="cpCancel">取消</button>',
+      function (el) {
+        el.querySelector('#cpOld').focus({ preventScroll: true });
+        el.querySelector('#cpCancel').onclick = closeOverlays;
+        el.querySelector('#doCp').onclick = function () {
+          var oldPw = el.querySelector('#cpOld').value;
+          var newPw = el.querySelector('#cpNew').value;
+          var newPw2 = el.querySelector('#cpNew2').value;
+          if (!oldPw) { UI.toast('请填写原密码'); return; }
+          if (newPw.length < 6) { UI.toast('新密码至少 6 位'); return; }
+          if (newPw !== newPw2) { UI.toast('两次输入的新密码不一致'); return; }
+          if (newPw === oldPw) { UI.toast('新密码不能与原密码相同'); return; }
+          var btn = el.querySelector('#doCp');
+          if (btn.disabled) return;
+          btn.disabled = true; btn.textContent = '保存中…';
+          Model.changePassword(oldPw, newPw).then(function (res) {
+            if (!res.ok) {
+              btn.disabled = false; btn.textContent = '保存并重新登录';
+              UI.toast(res.msg);
+              return;
+            }
+            UI.toast('密码已修改，请重新登录');
+            setTimeout(function () {
+              Api.clear();
+              location.replace('index.html');
+            }, 600);
+          });
+        };
+      });
+  }
+
   function openCreateFamily() {
     var owned = Model.ownedFamilies(user.id).length;
     if (owned >= Model.limit) { UI.toast('每个用户最多创建 ' + Model.limit + ' 个家庭'); return; }
@@ -1582,6 +1624,7 @@
     if (k === 'manage') openFamilyManage();
     if (k === 'tags') openTagManager();
     if (k === 'export') exportReport(state.filter);
+    if (k === 'password') openChangePassword();
   });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('.me-link[data-link]');

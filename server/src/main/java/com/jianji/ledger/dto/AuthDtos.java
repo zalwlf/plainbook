@@ -33,6 +33,13 @@ public final class AuthDtos {
     public record RefreshRequest(@NotBlank(message = "缺少刷新令牌") String refreshToken) {
     }
 
+    public record ChangePasswordRequest(
+            @NotBlank(message = "请填写原密码") String currentPassword,
+            @NotBlank(message = "请填写新密码")
+            @Size(min = 6, max = 64, message = "新密码需为 6–64 位")
+            String newPassword) {
+    }
+
     public record UserResponse(String id, String username, String displayName, Instant createdAt) {
     }
 

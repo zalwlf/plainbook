@@ -1,6 +1,9 @@
 package com.jianji.ledger.controller;
 
+import com.jianji.ledger.common.ApiException;
+import com.jianji.ledger.config.RegistrationProperties;
 import com.jianji.ledger.dto.AuthDtos.AuthResponse;
+import com.jianji.ledger.dto.AuthDtos.ChangePasswordRequest;
 import com.jianji.ledger.dto.AuthDtos.LoginRequest;
 import com.jianji.ledger.dto.AuthDtos.RefreshRequest;
 import com.jianji.ledger.dto.AuthDtos.RegisterRequest;
@@ -25,14 +28,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final RegistrationProperties registration;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, RegistrationProperties registration) {
         this.authService = authService;
+        this.registration = registration;
     }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
+        if (!registration.enabled()) {
+            throw ApiException.forbidden("注册未开放");
+        }
         return authService.register(request);
     }
 
@@ -55,5 +63,12 @@ public class AuthController {
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
         return authService.me(jwt.getSubject());
+    }
+
+    @PostMapping("/change-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal Jwt jwt,
+                               @Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(jwt.getSubject(), request.currentPassword(), request.newPassword());
     }
 }

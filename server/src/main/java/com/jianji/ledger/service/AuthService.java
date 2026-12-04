@@ -29,7 +29,7 @@ import java.time.Instant;
 @Service
 public class AuthService {
 
-    private static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(30);
+    private static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(365);
     private static final String TOKEN_TYPE = "Bearer";
 
     private final UserMapper userMapper;
@@ -115,6 +115,26 @@ public class AuthService {
     public UserResponse me(String userId) {
         return Mappers.user(userMapper.findById(userId)
                 .orElseThrow(() -> ApiException.ofNotFound("账号", userId)));
+    }
+
+    /**
+     * 修改密码：验证原密码后更新散列，并吊销该账号的全部刷新令牌——
+     * 包括当前设备，改完所有已登录会话都需要重新登录。
+     */
+    @Transactional
+    public void changePassword(String userId, String currentPassword, String newPassword) {
+        UserEntity user = userMapper.findById(userId)
+                .orElseThrow(() -> ApiException.ofNotFound("账号", userId));
+        if (!passwordEncoder.matches(currentPassword == null ? "" : currentPassword, user.passwordHash)) {
+            throw ApiException.badRequest("WRONG_PASSWORD", "原密码不正确");
+        }
+        user.passwordHash = passwordEncoder.encode(newPassword.strip());
+        user.updatedAt = Instant.now();
+        userMapper.save(user);
+        refreshTokenMapper.findByUserId(userId).forEach(token -> {
+            token.revoked = true;
+            refreshTokenMapper.save(token);
+        });
     }
 
     private AuthResponse issueTokens(UserEntity user, Instant now) {

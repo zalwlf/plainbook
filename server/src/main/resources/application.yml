@@ -34,7 +34,14 @@ jianji:
     # 生产环境务必通过环境变量覆盖，长度不少于 32 字节
     secret: ${JIANJI_JWT_SECRET:jianji-local-dev-only-secret-please-override-in-production}
     issuer: jianji-ledger
-    access-token-ttl: 2h
+    access-token-ttl: 365d
+  registration:
+    # 注册开关：关闭后 /auth/register 一律 403，账号只能由 bootstrap-accounts 预置
+    enabled: true
+  bootstrap:
+    # 启动时预置账号：账号不存在则创建，并建一个家庭、补齐预置标签；不生成账目。
+    # 生产环境通过外置 config/application.yml 配置具体账号。
+    accounts: []
   demo-data:
     # 内置测试账号与数据：库为空时首次启动写入，前端不展示。
     # 交付前用 JIANJI_DEMO_DATA_ENABLED=false 关闭，并删掉 data/ 目录清除已有数据
