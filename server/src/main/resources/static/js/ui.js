@@ -149,6 +149,19 @@
     reader.readAsDataURL(file);
   }
 
+  /* ---------- 密码明文切换 ----------
+     事件委托：任何页面里点 .pw-eye 按钮都切换对应输入框的可见性，按钮自身切换图标。 */
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-pw-eye]');
+    if (!btn) return;
+    var input = document.getElementById(btn.getAttribute('data-pw-eye'));
+    if (!input) return;
+    var show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.textContent = show ? '🙈' : '👁';
+    btn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+  });
+
   global.UI = {
     toast: toast, sheet: sheet, closeSheet: closeSheet, modal: modal, closeModal: closeModal,
     confirm: confirmBox, donut: donut, rankHTML: rankHTML, monthChartHTML: monthChartHTML,

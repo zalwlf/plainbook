@@ -53,7 +53,10 @@
           </div>
           <div class="field" id="passField">
             <label class="field-label" for="password">密码</label>
-            <input class="input" id="password" type="password" placeholder="至少 6 位" autocomplete="current-password">
+            <div class="pw-wrap">
+              <input class="input" id="password" type="password" placeholder="至少 6 位" autocomplete="current-password">
+              <button type="button" class="pw-eye" data-pw-eye="password" aria-label="显示密码">👁</button>
+            </div>
           </div>
           <button class="btn btn-primary btn-block btn-lg" id="submitBtn" type="submit">登录</button>
         </form>

@@ -1030,15 +1030,17 @@
 
   /* ---------- 创建家庭 ---------- */
   /* ---------- 修改密码：验证原密码，改完全部会话重新登录 ---------- */
+  function pwField(label, id, ph, ac) {
+    return '<div class="field"><label class="field-label">' + label + '</label>' +
+      '<div class="pw-wrap"><input class="input" id="' + id + '" type="password" placeholder="' + ph + '" autocomplete="' + ac + '">' +
+      '<button type="button" class="pw-eye" data-pw-eye="' + id + '" aria-label="显示密码">👁</button></div></div>';
+  }
   function openChangePassword() {
     UI.sheet('<div class="sheet-sec-title">修改密码</div>' +
       '<div class="sheet-sub">修改成功后所有已登录的设备都需要重新登录</div>' +
-      '<div class="field"><label class="field-label">原密码</label>' +
-      '<input class="input" id="cpOld" type="password" placeholder="输入当前使用的密码" autocomplete="current-password"></div>' +
-      '<div class="field"><label class="field-label">新密码（至少 6 位）</label>' +
-      '<input class="input" id="cpNew" type="password" placeholder="新密码" autocomplete="new-password"></div>' +
-      '<div class="field"><label class="field-label">确认新密码</label>' +
-      '<input class="input" id="cpNew2" type="password" placeholder="再输入一次新密码" autocomplete="new-password"></div>' +
+      pwField('原密码', 'cpOld', '输入当前使用的密码', 'current-password') +
+      pwField('新密码（至少 6 位）', 'cpNew', '新密码', 'new-password') +
+      pwField('确认新密码', 'cpNew2', '再输入一次新密码', 'new-password') +
       '<button class="btn btn-primary btn-block btn-lg" id="doCp">保存并重新登录</button>' +
       '<button class="btn btn-block" style="margin-top:8px" id="cpCancel">取消</button>',
       function (el) {

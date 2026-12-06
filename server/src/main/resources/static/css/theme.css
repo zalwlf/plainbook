@@ -213,3 +213,9 @@ input::placeholder,textarea::placeholder{color:var(--text-3)}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* ---------- 密码框明文切换 ---------- */
+.pw-wrap{position:relative}
+.pw-wrap input.input{padding-right:48px}
+.pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;background:none;padding:0;font-size:18px;line-height:1;cursor:pointer;color:var(--text-2);border-radius:9px;-webkit-tap-highlight-color:transparent}
+.pw-eye:active{background:rgba(120,120,128,.14)}
