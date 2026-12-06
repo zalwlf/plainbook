@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """简记 API 全链路回归：登录 → 记账 → 编辑(PATCH) → 统计联动 → 标签/成员/日历 → 删除。"""
 import json
+import time
 import urllib.request
 import urllib.error
 
@@ -47,6 +48,13 @@ def main():
     st, auth = req("POST", "/auth/login", {"username": "demo", "password": "123456"}, expect=200)
     token = auth["accessToken"]
     check("登录成功", st == 200 and token)
+
+    # ---- 登录限速：同一 IP+用户名连错 5 次后第 6 次应 429 ----
+    probe = "rl_probe_%d" % int(time.time() * 1000)
+    for i in range(5):
+        req("POST", "/auth/login", {"username": probe, "password": "wrong%d" % i}, expect=401)
+    st, _ = req("POST", "/auth/login", {"username": probe, "password": "wrong5"}, expect=429)
+    check("登录失败5次后限速 429", st == 429)
 
     st, fams = req("GET", "/families", token=token, expect=200)
     fam = fams[0]
