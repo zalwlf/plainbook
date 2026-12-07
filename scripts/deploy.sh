@@ -19,6 +19,8 @@ REMOTE_DIR="${DEPLOY_DIR:-/opt/plainbook}"
 JAR="${1:-server/target/jianji-ledger.jar}"
 ASKPASS="${DEPLOY_ASKPASS:-/tmp/askpass.sh}"
 SERVICE="${DEPLOY_SERVICE:-plainbook}"
+# 服务器上 systemd ExecStart 指向的实际运行包（与仓库内构建产物名解耦）
+REMOTE_JAR="${DEPLOY_REMOTE_JAR:-$REMOTE_DIR/plainbook.jar}"
 
 [ -f "$JAR" ] || { echo "✗ jar 不存在：$JAR（先 mvn -DskipTests package）"; exit 1; }
 [ -x "$ASKPASS" ] || { echo "✗ askpass 脚本不存在：$ASKPASS"; exit 1; }
@@ -37,8 +39,8 @@ echo "== 2/6 备份数据库"
 run "set -e; cd $REMOTE_DIR/data; for f in jianji.mv.db; do [ -f \$f ] && cp -v \$f \$f.bak-$TS; done; ls -lh $REMOTE_DIR/data"
 
 echo "== 3/6 上传新包"
-push "$JAR" "$REMOTE_DIR/jianji-ledger.jar.new"
-run "mv $REMOTE_DIR/jianji-ledger.jar.new $REMOTE_DIR/jianji-ledger.jar && ls -lh $REMOTE_DIR/jianji-ledger.jar"
+push "$JAR" "$REMOTE_JAR.new"
+run "mv $REMOTE_JAR.new $REMOTE_JAR && ls -lh $REMOTE_JAR"
 
 echo "== 4/6 启动服务"
 run "systemctl start $SERVICE"
@@ -52,8 +54,8 @@ done
 [ -n "$OK" ] || { echo "✗ 服务未恢复，查看：journalctl -u $SERVICE -n 50"; exit 1; }
 echo "✓ 服务健康"
 
-echo "== 6/6 校验迁移状态（Flyway 应含 V2）"
-run "grep -c 'Migrating schema' $REMOTE_DIR/logs/*.log 2>/dev/null || true" || true
+echo "== 6/6 最近迁移日志（确认 Flyway 版本符合预期）"
+run "journalctl -u $SERVICE --no-pager -n 60 | grep -E 'Migrating schema|validated|up to date' | tail -4 || true"
 echo "部署完成。回滚方式："
 echo "  run: systemctl stop $SERVICE"
 echo "  cp $REMOTE_DIR/data/jianji.mv.db.bak-$TS $REMOTE_DIR/data/jianji.mv.db"
