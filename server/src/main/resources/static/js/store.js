@@ -84,6 +84,7 @@
       id: r.id, familyId: r.familyId, memberId: r.memberId, memberName: r.memberName || '',
       tagId: r.tagId, type: r.type, amount: Number(r.amount) || 0,
       date: r.date, note: r.note || '', images: r.images || [],
+      transferGroupId: r.transferGroupId || null,
       createdAt: r.createdAt ? Date.parse(r.createdAt) || Date.now() : Date.now()
     };
   }
@@ -475,6 +476,23 @@
           cache.records.unshift(created);
           cache.records.sort(byNewest);
           bumpRecordCount(rec.familyId, 1);
+          return { ok: true, data: created };
+        }).catch(fail);
+    },
+    /* 内部转账：服务端一次生成两条账目（本人出账 + 对方入账），全部并入缓存 */
+    addTransfer: function (tr) {
+      var body = {
+        toMemberId: tr.toMemberId, amount: Number(tr.amount),
+        date: tr.date || dateStr(), note: tr.note || '', images: tr.images || []
+      };
+      return Api.post('/families/' + encodeURIComponent(tr.familyId) + '/transfers', body)
+        .then(function (list) {
+          var created = (list || []).map(nr);
+          created.forEach(function (r) {
+            if (r.familyId === tr.familyId) cache.records.unshift(r);
+          });
+          cache.records.sort(byNewest);
+          bumpRecordCount(tr.familyId, created.length);
           return { ok: true, data: created };
         }).catch(fail);
     },

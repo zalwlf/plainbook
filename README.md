@@ -46,13 +46,29 @@ JIANJI_DEMO_DATA_ENABLED=false java -jar server/target/jianji-ledger.jar
 
 生产环境务必通过环境变量覆盖 `JIANJI_JWT_SECRET`（至少 32 字节）。
 
+### 服务器部署
+
+`scripts/deploy.sh` 一条命令完成发布，**每次部署强制先备份数据库**（停止服务 → 备份
+`data/jianji.mv.db.bak-时间戳` → 上传新包 → 启动 → 健康检查）：
+
+```bash
+mvn -DskipTests package
+scripts/deploy.sh            # 默认取 server/target/jianji-ledger.jar
+```
+
+SSH 密码经本地 askpass 脚本注入（默认 `/tmp/askpass.sh`，`DEPLOY_ASKPASS` 可覆盖），
+密码不入仓库。回滚：停服 → 用备份覆盖 `jianji.mv.db` → 启动。
+
 ## 目录结构
 
 ```
 ├── assets/          应用图标（多尺寸，含透明圆角版）
-├── scripts/         接口与端到端回归脚本（Python）
-│   ├── api_test.py      接口回归 31 项
+├── scripts/         部署与回归脚本
+│   ├── deploy.sh        服务器部署（每次先备份数据库）
+│   ├── api_test.py      接口回归 47 项
 │   ├── e2e_edit.py      账目编辑端到端 15 项（CDP 驱动真实页面）
+│   ├── e2e_transfer.py  内部转账端到端 13 项
+│   ├── e2e_swipe.py     底部弹层下滑关闭手势 8 项
 │   └── probe_rename.py  家庭改名同步回归 9 项
 └── server/          Spring Boot 单模块应用（详细文档见 server/README.md）
     └── src/main

@@ -5,6 +5,7 @@ import com.jianji.ledger.dto.RecordDtos.CreateRecordRequest;
 import com.jianji.ledger.dto.RecordDtos.DateCountResponse;
 import com.jianji.ledger.dto.RecordDtos.RecordFilter;
 import com.jianji.ledger.dto.RecordDtos.RecordResponse;
+import com.jianji.ledger.dto.RecordDtos.TransferRequest;
 import com.jianji.ledger.dto.RecordDtos.UpdateRecordRequest;
 import com.jianji.ledger.service.RecordService;
 import jakarta.validation.Valid;
@@ -74,6 +75,19 @@ public class RecordController {
         RecordResponse created = recordService.create(jwt.getSubject(), familyId, request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(created.id()).toUri();
+        return ResponseEntity.created(location).body(created);
+    }
+
+    /**
+     * 内部转账：一次提交生成两条账目（本人出账、对方入账），返回成对结果。
+     */
+    @PostMapping("/families/{familyId}/transfers")
+    public ResponseEntity<List<RecordResponse>> transfer(@AuthenticationPrincipal Jwt jwt,
+                                                         @PathVariable String familyId,
+                                                         @Valid @RequestBody TransferRequest request) {
+        List<RecordResponse> created = recordService.createTransfer(jwt.getSubject(), familyId, request);
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/v1/records/{id}").buildAndExpand(created.get(0).id()).toUri();
         return ResponseEntity.created(location).body(created);
     }
 

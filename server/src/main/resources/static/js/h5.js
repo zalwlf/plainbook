@@ -16,7 +16,7 @@
     mFilter: null,
     mExpanded: {},
     dots: {},                       /* { 'yyyy-MM-dd': 笔数 }，日历打点用 */
-    add: { type: 'expense', tagId: null, images: [] },
+    add: { type: 'expense', tagId: null, toMemberId: null, images: [] },
     draft: null,
     tagMgr: { type: 'expense', icon: '🏷️', color: '#007AFF' }
   };
@@ -857,6 +857,10 @@
 
   /* ================= 记一笔 ================= */
   function renderTags() {
+    var isTransfer = state.add.type === 'transfer';
+    $('transferCard').classList.toggle('hide', !isTransfer);
+    $('tagCard').classList.toggle('hide', isTransfer);
+    if (isTransfer) { renderTransferMembers(); return; }
     var tags = family ? Model.tags(family.id, state.add.type) : [];
     $('tagHint').textContent = state.add.type === 'income' ? '收入' : '支出';
     $('addSub').textContent = family ? '记入「' + family.name + '」· ' + (me ? me.name : '') : '请先创建或加入家庭';
@@ -868,6 +872,16 @@
         '<span class="ti" style="background:' + tint(t.color, '28') + '">' + esc(t.icon) + '</span>' +
         '<span class="tn">' + esc(t.name) + '</span></button>';
     }).join('') || '<div class="tiny muted" style="grid-column:1/-1">该家庭还没有标签，请到「账户 → 标签管理」添加</div>';
+  }
+  /* 转账人选择：家庭内除自己以外的成员 */
+  function renderTransferMembers() {
+    var others = members().filter(function (m) { return me && m.id !== me.id; });
+    if (!state.add.toMemberId || !others.some(function (m) { return m.id === state.add.toMemberId; })) {
+      state.add.toMemberId = others.length ? others[0].id : null;
+    }
+    $('transferMembers').innerHTML = others.map(function (m) {
+      return '<button class="chip ' + (state.add.toMemberId === m.id ? 'on' : '') + '" data-to="' + m.id + '">' + esc(m.name) + '</button>';
+    }).join('') || '<span class="tiny muted">家庭里还没有其他成员，先邀请一位吧</span>';
   }
   function renderImages() {
     var html = state.add.images.map(function (src, i) {
@@ -892,7 +906,7 @@
   function setRecDate(v) { $('recDate').value = v || U.dateStr(); renderRecDateBtn(); }
   function resetAddForm() {
     $('amount').value = ''; $('recNote').value = ''; setRecDate(U.dateStr());
-    state.add.images = []; state.add.tagId = null;
+    state.add.images = []; state.add.tagId = null; state.add.toMemberId = null;
     renderTags(); renderImages();
   }
   var saving = false;
@@ -900,8 +914,27 @@
     if (!family || !me) { UI.toast('请先创建或加入家庭'); return; }
     var v = $('amount').value.trim().replace(/,/g, ''), amount = Number(v);
     if (!v || isNaN(amount) || amount <= 0) { UI.toast('请输入有效金额'); $('amount').focus(); return; }
+    if (state.add.type === 'transfer') {
+      if (!state.add.toMemberId) { UI.toast('请选择转账人'); return; }
+      if (saving) return;
+      saving = true;
+      $('saveBtn').disabled = true;
+      Model.addTransfer({
+        familyId: family.id, toMemberId: state.add.toMemberId,
+        amount: amount, date: $('recDate').value || U.dateStr(),
+        note: $('recNote').value.trim(), images: state.add.images.slice()
+      }).then(function (res) {
+        saving = false;
+        $('saveBtn').disabled = false;
+        if (!res.ok) { UI.toast(res.msg); return; }
+        var toName = memberName(state.add.toMemberId);
+        UI.toast('已转给 ' + toName + ' ' + U.money(amount) + '，两条账目已生成');
+        resetAddForm(); switchView('home');
+        refreshDots();   /* 日历圆点跟着更新 */
+      });
+      return;
+    }
     if (!state.add.tagId) { UI.toast('请选择标签'); return; }
-    if (saving) return;
     saving = true;
     $('saveBtn').disabled = true;
     Model.addRecord({
@@ -1595,6 +1628,11 @@
   $('tagGrid').addEventListener('click', function (e) {
     var b = e.target.closest('[data-tag]'); if (!b) return;
     state.add.tagId = b.getAttribute('data-tag'); renderTags();
+  });
+  $('transferMembers').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-to]'); if (!b) return;
+    state.add.toMemberId = b.getAttribute('data-to');
+    renderTransferMembers();
   });
   $('imgInput').addEventListener('change', function () {
     var files = Array.prototype.slice.call(this.files || []), room = 3 - state.add.images.length;

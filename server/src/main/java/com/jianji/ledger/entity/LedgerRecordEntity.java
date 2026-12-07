@@ -46,6 +46,12 @@ public class LedgerRecordEntity {
     @Column(nullable = false, length = 200)
     public String note;
 
+    /**
+     * 内部转账成对关联标识：同一笔转账的出账与入账共用一个 id，普通账目为 null。
+     */
+    @Column(name = "transfer_group_id", length = 40)
+    public String transferGroupId;
+
     @Lob
     @Column(name = "images")
     public String images;

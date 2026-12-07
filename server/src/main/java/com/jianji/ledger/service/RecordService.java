@@ -10,6 +10,7 @@ import com.jianji.ledger.dto.RecordDtos.CreateRecordRequest;
 import com.jianji.ledger.dto.RecordDtos.DateCountResponse;
 import com.jianji.ledger.dto.RecordDtos.RecordFilter;
 import com.jianji.ledger.dto.RecordDtos.RecordResponse;
+import com.jianji.ledger.dto.RecordDtos.TransferRequest;
 import com.jianji.ledger.dto.RecordDtos.UpdateRecordRequest;
 import com.jianji.ledger.entity.FamilyMemberEntity;
 import com.jianji.ledger.entity.LedgerRecordEntity;
@@ -108,6 +109,98 @@ public class RecordService {
         recordMapper.save(record);
 
         return Mappers.record(record, member.displayName, tag);
+    }
+
+    /**
+     * 内部转账：本人记一笔支出（钱转出去），对方记一笔收入（钱转进来），两笔共用同一
+     * transferGroupId 便于成对展示。转账标签（支出「转账」/ 收入「收款」）按家庭惰性创建。
+     */
+    @Transactional
+    public List<RecordResponse> createTransfer(String userId, String familyId, TransferRequest request) {
+        FamilyMemberEntity self = guard.requireMember(familyId, userId);
+        FamilyMemberEntity counterpart = guard.requireMemberById(familyId, request.toMemberId());
+        if (counterpart.id.equals(self.id)) {
+            throw ApiException.badRequest("转账人不能选择自己");
+        }
+
+        BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
+        if (amount.signum() <= 0) {
+            throw ApiException.badRequest("请输入有效金额");
+        }
+        String note = request.note() == null ? "" : request.note().strip();
+        if (note.codePointCount(0, note.length()) > NOTE_MAX) {
+            throw ApiException.badRequest("备注最多 " + NOTE_MAX + " 个字");
+        }
+        List<String> images = request.images() == null ? List.of() : List.copyOf(request.images());
+        if (images.size() > IMAGES_MAX) {
+            throw ApiException.badRequest("最多上传 " + IMAGES_MAX + " 张图片");
+        }
+        LocalDate occurredOn = request.date() == null ? LocalDate.now() : request.date();
+        Instant now = Instant.now();
+
+        TagEntity outTag = requireTransferTag(familyId, RecordType.EXPENSE, "转账", "💸", "#FF9500");
+        TagEntity inTag = requireTransferTag(familyId, RecordType.INCOME, "收款", "💰", "#34C759");
+
+        String groupId = Ids.next("trf");
+
+        LedgerRecordEntity out = new LedgerRecordEntity();
+        out.id = Ids.next("rec");
+        out.familyId = familyId;
+        out.memberId = self.id;
+        out.tagId = outTag.id;
+        out.type = RecordType.EXPENSE;
+        out.amount = amount;
+        out.occurredOn = occurredOn;
+        out.note = transferNote("转账给 " + counterpart.displayName, note);
+        out.transferGroupId = groupId;
+        out.images = Json.write(images);
+        out.createdAt = now;
+        out.updatedAt = now;
+        recordMapper.save(out);
+
+        LedgerRecordEntity in = new LedgerRecordEntity();
+        in.id = Ids.next("rec");
+        in.familyId = familyId;
+        in.memberId = counterpart.id;
+        in.tagId = inTag.id;
+        in.type = RecordType.INCOME;
+        in.amount = amount;
+        in.occurredOn = occurredOn;
+        in.note = transferNote("收到 " + self.displayName + " 的转账", note);
+        in.transferGroupId = groupId;
+        in.images = Json.write(images);
+        in.createdAt = now;
+        in.updatedAt = now;
+        recordMapper.save(in);
+
+        return List.of(
+                Mappers.record(out, self.displayName, outTag),
+                Mappers.record(in, counterpart.displayName, inTag));
+    }
+
+    private static String transferNote(String prefix, String note) {
+        return note.isEmpty() ? prefix : prefix + "：" + note;
+    }
+
+    /**
+     * 取家庭的转账专用标签，不存在则创建（家庭 + 类型 + 名称 唯一，惰性创建并发安全依赖唯一约束）。
+     */
+    private TagEntity requireTransferTag(String familyId, RecordType type, String name, String icon, String color) {
+        return tagMapper.findByFamilyId(familyId).stream()
+                .filter(tag -> tag.type == type && tag.name.equals(name))
+                .findFirst()
+                .orElseGet(() -> {
+                    TagEntity tag = new TagEntity();
+                    tag.id = Ids.next("tag");
+                    tag.familyId = familyId;
+                    tag.type = type;
+                    tag.name = name;
+                    tag.icon = icon;
+                    tag.color = color;
+                    tag.preset = false;
+                    tag.createdAt = Instant.now();
+                    return tagMapper.save(tag);
+                });
     }
 
     public RecordResponse get(String userId, String recordId) {

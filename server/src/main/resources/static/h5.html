@@ -14,9 +14,9 @@ try { document.documentElement.classList.add('booting'); } catch (e) {}</script>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/theme.css?v=20261207">
-<link rel="stylesheet" href="css/h5.css?v=20261207">
-<link rel="stylesheet" href="css/calendar.css?v=20261207">
+<link rel="stylesheet" href="css/theme.css?v=20261208">
+<link rel="stylesheet" href="css/h5.css?v=20261208">
+<link rel="stylesheet" href="css/calendar.css?v=20261208">
 </head>
 <body>
 <div class="app" id="app">
@@ -72,12 +72,21 @@ try { document.documentElement.classList.add('booting'); } catch (e) {}</script>
           <div class="seg" id="addType" style="margin-bottom:18px">
             <button data-type="expense" class="on">支出</button>
             <button data-type="income">收入</button>
+            <button data-type="transfer">转账</button>
           </div>
           <div class="field-label">金额</div>
           <div class="money-row"><span class="money-cur">¥</span><input class="input-money mono-num" id="amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off"></div>
         </div>
 
-        <div class="card" style="margin-bottom:13px">
+        <div class="card hide" id="transferCard" style="margin-bottom:13px">
+          <div class="field" style="margin-bottom:0">
+            <label class="field-label">转账给（家庭成员）</label>
+            <div class="chips" id="transferMembers"></div>
+            <div class="tiny muted" id="transferTip" style="margin-top:8px">保存后生成两条账目：我记一笔支出，对方记一笔收入。</div>
+          </div>
+        </div>
+
+        <div class="card" id="tagCard" style="margin-bottom:13px">
           <div class="card-head" style="margin-bottom:12px"><h3 class="card-title">选择标签</h3><span class="card-sub" id="tagHint">支出</span></div>
           <div class="tag-grid" id="tagGrid"></div>
         </div>
@@ -224,13 +233,13 @@ try { document.documentElement.classList.add('booting'); } catch (e) {}</script>
     <div class="toast" id="toast"></div>
 </div>
 
-<script src="js/api.js?v=20261207"></script>
-<script src="js/store.js?v=20261207"></script>
-<script src="js/ui.js?v=20261207"></script>
-<script src="js/qrcode.js?v=20261207"></script>
-<script src="js/jsqr.js?v=20261207"></script>
-<script src="js/calendar.js?v=20261207"></script>
-<script src="js/export.js?v=20261207"></script>
-<script src="js/h5.js?v=20261207"></script>
+<script src="js/api.js?v=20261208"></script>
+<script src="js/store.js?v=20261208"></script>
+<script src="js/ui.js?v=20261208"></script>
+<script src="js/qrcode.js?v=20261208"></script>
+<script src="js/jsqr.js?v=20261208"></script>
+<script src="js/calendar.js?v=20261208"></script>
+<script src="js/export.js?v=20261208"></script>
+<script src="js/h5.js?v=20261208"></script>
 </body>
 </html>

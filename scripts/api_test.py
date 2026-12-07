@@ -124,6 +124,49 @@ def main():
     check("改自己账目 200", st == 200 and upd4["amount"] == 99)
     req("DELETE", "/records/%s" % rec2["id"], token=token2, expect=204)
 
+    # ---- 内部转账 ----
+    st, tr = req("POST", "/families/%s/transfers" % fid, {
+        "toMemberId": other, "amount": 50.0, "date": "2026-12-04", "note": "内部转账回归"
+    }, token=token, expect=201)
+    check("转账生成两条账目", st == 201 and isinstance(tr, list) and len(tr) == 2, str(tr))
+    out_r, in_r = (tr or [None, None])[:2] if tr else (None, None)
+    check("转账出账(本人支出)", out_r and out_r["type"] == "expense" and out_r["amount"] == 50.0
+          and out_r["memberId"] == mid, str(out_r))
+    check("转账入账(对方收入)", in_r and in_r["type"] == "income" and in_r["amount"] == 50.0
+          and in_r["memberId"] == other, str(in_r))
+    check("两条账目成对关联", out_r and in_r and out_r["transferGroupId"]
+          and out_r["transferGroupId"] == in_r["transferGroupId"])
+    check("转账备注含双方昵称", out_r and in_r and "转账给" in out_r["note"] and "收到" in in_r["note"])
+    st, _ = req("POST", "/families/%s/transfers" % fid, {
+        "toMemberId": mid, "amount": 10.0, "date": "2026-12-04"
+    }, token=token)
+    check("转账给自己 400", st == 400)
+    st, _ = req("POST", "/families/%s/transfers" % fid, {
+        "toMemberId": other, "amount": 0, "date": "2026-12-04"
+    }, token=token)
+    check("转账金额0 400", st == 400)
+    if out_r and in_r:
+        req("DELETE", "/records/%s" % out_r["id"], token=token, expect=204)
+        # 入账记录归属对方成员，本人删不掉（权限规则生效），需用对方令牌删除
+        st, _ = req("DELETE", "/records/%s" % in_r["id"], token=token)
+        check("删他人入账 403（权限生效）", st == 403, str(st))
+        req("DELETE", "/records/%s" % in_r["id"], token=token2, expect=204)
+
+    # ---- 标签删除保护：已被账目使用的标签不允许删除 ----
+    st, tmp_tag = req("POST", "/families/%s/tags" % fid, {
+        "type": "expense", "name": "删保%d" % (int(time.time()) % 10000), "icon": "🧪", "color": "#FF0000"
+    }, token=token, expect=201)
+    check("新建临时标签", st == 201 and tmp_tag["id"], str(tmp_tag))
+    st, rec_t = req("POST", "/families/%s/records" % fid, {
+        "memberId": mid, "tagId": tmp_tag["id"], "type": "expense",
+        "amount": 5.0, "date": "2026-12-05", "note": "标签保护"
+    }, token=token, expect=201)
+    st, _ = req("DELETE", "/tags/%s" % tmp_tag["id"], token=token)
+    check("使用中标签删除 409", st == 409, str(st))
+    req("DELETE", "/records/%s" % rec_t["id"], token=token, expect=204)
+    st, _ = req("DELETE", "/tags/%s" % tmp_tag["id"], token=token, expect=204)
+    check("无引用标签删除 204", st == 204)
+
     # ---- 统计接口按功能拆分：每个接口独立断言 ----
     st, sm = req("GET", "/families/%s/statistics/summary?range=all" % fid, token=token, expect=200)
     check("summary 接口（KPI 四项）", st == 200 and all(k in sm for k in ("income", "expense", "net", "count")), str(sm))

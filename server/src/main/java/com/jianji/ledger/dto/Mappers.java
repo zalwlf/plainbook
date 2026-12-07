@@ -60,6 +60,7 @@ public final class Mappers {
                 record.occurredOn,
                 record.note,
                 Json.readList(record.images),
+                record.transferGroupId,
                 record.createdAt);
     }
 }

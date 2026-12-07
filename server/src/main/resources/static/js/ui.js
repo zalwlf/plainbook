@@ -24,6 +24,7 @@
     if (!mask || !el) { console.warn('缺少 #mask / #sheet 容器'); return; }
     clearTimeout(sheetTimer);
     el.style.display = '';
+    el.style.transform = ''; el.style.transition = '';
     el.innerHTML = '<div class="sheet-handle"></div>' + html;
     void el.offsetHeight;                 /* 强制重排，确保过渡从关闭态启动 */
     mask.classList.add('show'); el.classList.add('show');
@@ -31,14 +32,103 @@
   }
   function closeSheet() {
     var mask = document.getElementById('mask'), el = document.getElementById('sheet');
-    if (mask) mask.classList.remove('show');
+    if (mask) { mask.classList.remove('show'); mask.style.opacity = ''; }
     if (el) el.classList.remove('show');
     clearTimeout(sheetTimer);
     sheetTimer = setTimeout(function () {
       /* 动画结束后兜底：若期间没有重新打开，彻底隐藏并清空，杜绝残影/挡点击 */
-      if (el && !el.classList.contains('show')) { el.style.display = 'none'; el.innerHTML = ''; }
+      if (el && !el.classList.contains('show')) {
+        el.style.display = 'none'; el.innerHTML = '';
+        el.style.transform = ''; el.style.transition = '';
+      }
     }, 430);
   }
+
+  /* ---------- 底部弹层下滑手势关闭 ----------
+     规则：句柄区（顶部 48px）或内容不溢出时可拖拽；内容区已滚动时让位给滚动。
+     拖拽超过 1/4 高度、或快速下滑即关闭，否则回弹。 */
+  (function bindSheetSwipe() {
+    var sw = null;   /* {y0, dy, dragging, t0, samples:[{t,y}]} */
+    var el = null, mask = null;
+
+    function target() {
+      el = document.getElementById('sheet');
+      mask = document.getElementById('mask');
+      return el && el.classList.contains('show') ? el : null;
+    }
+    function finish(close) {
+      if (!el) return;
+      var dy = sw ? sw.dy : 0;
+      /* 恢复 CSS 过渡：先固定当前位置再移除内联 transform，让过渡从手势位置出发 */
+      el.style.transition = '';
+      el.style.transform = 'translateY(' + dy + 'px)';
+      void el.offsetHeight;
+      el.style.transform = '';
+      if (mask) mask.style.opacity = '';
+      if (close) closeSheet();
+      sw = null;
+    }
+
+    document.addEventListener('touchstart', function (e) {
+      var t = target();
+      if (!t || !t.contains(e.target)) { sw = null; return; }
+      var rect = t.getBoundingClientRect();
+      var grabZone = e.touches[0].clientY - rect.top < 48;
+      /* 外层与内部二级滚动容器（如 .sheet-scroll）都未溢出时才全局接管；
+         否则只在句柄区接管，让位给内容滚动 */
+      function overflows(node) {
+        return node.scrollHeight > node.clientHeight + 1;
+      }
+      var innerScrollable = false;
+      var node = e.target;
+      while (node && node !== t) {
+        if (node.nodeType === 1 && overflows(node) &&
+            getComputedStyle(node).overflowY !== 'visible') { innerScrollable = true; break; }
+        node = node.parentNode;
+      }
+      sw = {
+        y0: e.touches[0].clientY,
+        dy: 0, dragging: false,
+        active: grabZone || (!overflows(t) && !innerScrollable),
+        samples: [{ t: Date.now(), y: e.touches[0].clientY }]
+      };
+    }, { passive: true });
+
+    document.addEventListener('touchmove', function (e) {
+      if (!sw || !sw.active) return;
+      var t = target(); if (!t) { sw = null; return; }
+      var dy = e.touches[0].clientY - sw.y0;
+      if (dy <= 0) {
+        if (sw.dragging) { sw.dy = 0; t.style.transform = ''; if (mask) mask.style.opacity = ''; }
+        return;
+      }
+      if (!sw.dragging && dy > 6) sw.dragging = true;
+      if (!sw.dragging) return;
+      e.preventDefault();                       /* 手势接管，阻止内容滚动 */
+      sw.dy = dy;
+      sw.samples.push({ t: Date.now(), y: e.touches[0].clientY });
+      if (sw.samples.length > 4) sw.samples.shift();
+      t.style.transition = 'none';
+      t.style.transform = 'translateY(' + dy + 'px)';
+      if (mask) mask.style.opacity = String(Math.max(0, 1 - dy / 320));
+    }, { passive: false });
+
+    document.addEventListener('touchend', function () {
+      if (!sw || !sw.active) { sw = null; return; }
+      if (!sw.dragging) { sw = null; return; }
+      var s = sw.samples, vel = 0;
+      if (s.length >= 2) {
+        var a = s[0], b = s[s.length - 1];
+        var dt = Math.max(b.t - a.t, 1);
+        vel = (b.y - a.y) / dt;                 /* px/ms，向下为正 */
+      }
+      var t = target();
+      var threshold = t ? t.offsetHeight * 0.25 : 80;
+      finish(sw.dy > threshold || (sw.dy > 24 && vel > 0.55));
+    }, { passive: true });
+
+    document.addEventListener('touchcancel', function () { if (sw) finish(false); }, { passive: true });
+  })();
 
   /* ---------- 居中弹窗 ---------- */
   function modal(html, onMount) {
