@@ -140,13 +140,17 @@ public class StatisticsService {
      *
      * <p>按 (成员, 标签) 分组，一行代表某位成员在某个标签上的收支。
      * {@code memberId} 为空表示全员，{@code tagId} 为空表示不限标签。</p>
+     *
+     * <p>这是「按标签单独统计」的视图：内部转账账目虽然不计入总收支，
+     * 但在这里必须能看到（否则转账/收款标签查不到数），行的 {@code transfer}
+     * 标记提示前端该行含转账、不计入成员卡片与总览合计。</p>
      */
     public List<MemberTagStatResponse> memberTags(String userId,
                                                   String familyId,
                                                   RecordFilter filter) {
         guard.requireMember(familyId, userId);
         Map<String, TagEntity> tags = loadTags(familyId);
-        return byMemberAndTag(filteredRecords(familyId, filter, tags), tags);
+        return byMemberAndTag(filteredRecords(familyId, filter, tags, true), tags);
     }
 
     /** 一次筛选的上下文：过滤后的账目 + 标签字典，供同屏多个区块共用。 */
@@ -162,9 +166,20 @@ public class StatisticsService {
     private List<LedgerRecordEntity> filteredRecords(String familyId,
                                                      RecordFilter filter,
                                                      Map<String, TagEntity> tags) {
+        return filteredRecords(familyId, filter, tags, false);
+    }
+
+    /**
+     * {@code includeTransfers} 为 true 时保留转账账目——仅供「按标签单独统计」
+     * 的视图（成员×标签交叉）使用；总收支口径一律排除转账。
+     */
+    private List<LedgerRecordEntity> filteredRecords(String familyId,
+                                                     RecordFilter filter,
+                                                     Map<String, TagEntity> tags,
+                                                     boolean includeTransfers) {
         RecordQuery query = RecordQuery.from(filter);
         return recordMapper.findByFamilyId(familyId).stream()
-                .filter(record -> isStatistical(record))
+                .filter(record -> includeTransfers || isStatistical(record))
                 .filter(record -> matches(record, query, tagName(tags, record.tagId)))
                 .toList();
     }
@@ -270,6 +285,7 @@ public class StatisticsService {
         /* 键为 成员ID + 分隔符 + 标签ID，保证同一位成员的每个标签各占一行 */
         Map<String, BigDecimal[]> buckets = new LinkedHashMap<>();
         Map<String, Long> counts = new LinkedHashMap<>();
+        Map<String, Boolean> hasTransfer = new LinkedHashMap<>();
         for (LedgerRecordEntity record : records) {
             String key = record.memberId + '\u0000' + record.tagId;
             BigDecimal[] bucket = buckets.computeIfAbsent(key,
@@ -280,6 +296,9 @@ public class StatisticsService {
                 bucket[1] = bucket[1].add(record.amount);
             }
             counts.merge(key, 1L, Long::sum);
+            if (record.transferGroupId != null) {
+                hasTransfer.put(key, Boolean.TRUE);
+            }
         }
 
         List<MemberTagStatResponse> result = new ArrayList<>(buckets.size());
@@ -298,7 +317,8 @@ public class StatisticsService {
                     bucket[1],
                     bucket[0].subtract(bucket[1]),
                     bucket[0].add(bucket[1]),
-                    counts.getOrDefault(key, 0L)));
+                    counts.getOrDefault(key, 0L),
+                    hasTransfer.getOrDefault(key, Boolean.FALSE)));
         });
         result.sort(Comparator.comparing(MemberTagStatResponse::memberId)
                 .thenComparing(Comparator.comparing(MemberTagStatResponse::value).reversed()));

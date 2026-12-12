@@ -759,7 +759,9 @@
         var amt = isIn ? t.income : t.expense;
         return '<button class="mt-row" data-mt="' + x.member.id + '|' + t.tagId + '">' +
           '<span class="mt-ico" style="background:' + tint(t.color) + '">' + esc(t.icon) + '</span>' +
-          '<span class="mt-name">' + esc(t.name) + '<i>' + t.count + ' 笔</i></span>' +
+          '<span class="mt-name">' + esc(t.name) +
+          (t.transfer ? '<span class="mini-pill" style="color:var(--text-3)">含转账</span>' : '') +
+          '<i>' + t.count + ' 笔</i></span>' +
           '<span class="mt-amt ' + (isIn ? 'amt-in' : 'amt-out') + '">' + (isIn ? '+' : '-') + U.money(amt) + '</span>' +
           '<span class="chev">›</span></button>';
       }).join('');

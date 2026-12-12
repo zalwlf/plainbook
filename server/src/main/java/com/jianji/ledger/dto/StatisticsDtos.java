@@ -38,6 +38,11 @@ public final class StatisticsDtos {
                                       BigDecimal net) {
     }
 
+    /**
+     * 成员 × 标签交叉统计的一行。
+     * {@code transfer} 表示该行含内部转账账目——转账不计入总收支（成员卡片/总览），
+     * 但按标签单独统计时必须能看到，由前端据此展示「含转账」标记。
+     */
     public record MemberTagStatResponse(String memberId,
                                         String tagId,
                                         String name,
@@ -47,7 +52,8 @@ public final class StatisticsDtos {
                                         BigDecimal expense,
                                         BigDecimal net,
                                         BigDecimal value,
-                                        long count) {
+                                        long count,
+                                        boolean transfer) {
     }
 
     /** 收支构成：支出侧与收入侧各一份按标签聚合的列表（环形图数据源）。 */

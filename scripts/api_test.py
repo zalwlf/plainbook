@@ -170,6 +170,13 @@ def main():
         n_stat = len([x for x in rl_all["items"] if not x.get("transferGroupId")])
         check("净资产笔数不含转账", nw_x["count"] == n_stat,
               "net=%s stat=%s" % (nw_x["count"], n_stat))
+        # 成员×标签交叉统计是「按标签单独统计」视图：必须包含转账账目并带标记
+        st, mt = req("GET", "/families/%s/statistics/member-tags?range=all" % fid, token=token, expect=200)
+        mt_out = [r for r in mt if r["memberId"] == mid and r["tagId"] == out_r["tagId"]]
+        mt_in = [r for r in mt if r["memberId"] == other and r["tagId"] == in_r["tagId"]]
+        check("交叉统计可见转账支出行", bool(mt_out) and mt_out[0]["expense"] >= 50.0
+              and mt_out[0]["transfer"] is True, str(mt_out))
+        check("交叉统计可见转账收入行", bool(mt_in) and mt_in[0]["income"] >= 50.0, str(mt_in))
 
     if out_r and in_r:
         req("DELETE", "/records/%s" % out_r["id"], token=token, expect=204)
