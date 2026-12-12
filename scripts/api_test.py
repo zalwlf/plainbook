@@ -177,6 +177,15 @@ def main():
         check("交叉统计可见转账支出行", bool(mt_out) and mt_out[0]["expense"] >= 50.0
               and mt_out[0]["transfer"] is True, str(mt_out))
         check("交叉统计可见转账收入行", bool(mt_in) and mt_in[0]["income"] >= 50.0, str(mt_in))
+        # 明确按转账标签筛选时，summary/members 也必须能查到数（按标签单独统计语义）
+        st, sm_tag = req("GET", "/families/%s/statistics/summary?range=all&tagId=%s" % (fid, out_r["tagId"]),
+                         token=token, expect=200)
+        check("按转账标签筛选 summary 有数", abs(sm_tag["expense"] - 50.0) < 0.01 and sm_tag["count"] == 1,
+              str(sm_tag))
+        st, mem_tag = req("GET", "/families/%s/statistics/members?range=all&tagId=%s" % (fid, out_r["tagId"]),
+                          token=token, expect=200)
+        mem_out = [m for m in mem_tag if m["memberId"] == mid and m["expense"] >= 50.0]
+        check("按转账标签筛选 members 有数", bool(mem_out), str(mem_tag))
 
     if out_r and in_r:
         req("DELETE", "/records/%s" % out_r["id"], token=token, expect=204)

@@ -117,8 +117,9 @@ public class StatisticsService {
         guard.requireMember(familyId, userId);
         RecordQuery query = RecordQuery.from(filter);
         Map<String, TagEntity> tags = loadTags(familyId);
+        boolean includeTransfers = query.tagId() != null;
         List<LedgerRecordEntity> filtered = recordMapper.findByFamilyId(familyId).stream()
-                .filter(StatisticsService::isStatistical)
+                .filter(record -> includeTransfers || isStatistical(record))
                 .filter(record -> matches(record, query, tagName(tags, record.tagId)))
                 .toList();
         return byMonth(filtered, query.range());
@@ -172,14 +173,17 @@ public class StatisticsService {
     /**
      * {@code includeTransfers} 为 true 时保留转账账目——仅供「按标签单独统计」
      * 的视图（成员×标签交叉）使用；总收支口径一律排除转账。
+     * 另外，筛选器明确指定了标签（tagId 非空）时也保留转账——此时用户就是在
+     * 按标签单独统计，转账/收款标签必须能查到数。
      */
     private List<LedgerRecordEntity> filteredRecords(String familyId,
                                                      RecordFilter filter,
                                                      Map<String, TagEntity> tags,
                                                      boolean includeTransfers) {
         RecordQuery query = RecordQuery.from(filter);
+        boolean explicitTag = query.tagId() != null;
         return recordMapper.findByFamilyId(familyId).stream()
-                .filter(record -> includeTransfers || isStatistical(record))
+                .filter(record -> includeTransfers || explicitTag || isStatistical(record))
                 .filter(record -> matches(record, query, tagName(tags, record.tagId)))
                 .toList();
     }
