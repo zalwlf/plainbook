@@ -226,12 +226,17 @@
   function rowHTML(r) {
     var t = tagOf(r.tagId);
     var sub = [memberName(r.memberId), U.dateCN(r.date)].concat(r.note ? [r.note] : []).join(' · ');
+    /* 内部转账成对账目不计入收支统计：金额用中性色，并挂「不计入」徽标 */
+    var nc = !!r.transferGroupId;
     return '<div class="list-row" data-id="' + r.id + '">' +
       '<div class="icon-badge" style="background:' + tint(t.color) + '">' + esc(t.icon) + '</div>' +
       '<div class="row-main"><div class="row-title">' + esc(t.name) + '</div>' +
       '<div class="row-sub">' + esc(sub) + '</div></div>' +
-      '<div class="row-amount ' + (r.type === 'income' ? 'amt-in' : 'amt-out') + '">' +
+      '<div style="text-align:right">' +
+      '<div class="row-amount ' + (nc ? 'amt-flat' : r.type === 'income' ? 'amt-in' : 'amt-out') + '">' +
       (r.type === 'income' ? '+' : '-') + U.money(r.amount) + '</div>' +
+      (nc ? '<span class="row-nc">不计入</span>' : '') +
+      '</div>' +
       '<span class="chev">›</span></div>';
   }
 
@@ -365,10 +370,14 @@
   }
   function paintDetailSheet(r, back) {
     var t = tagOf(r.tagId);
+    /* 内部转账成对账目：金额中性色 + 明确告知不计入收支统计 */
+    var nc = !!r.transferGroupId;
     var html = '<div class="detail-hero">' +
-      '<div class="detail-amt ' + (r.type === 'income' ? 'amt-in' : 'amt-out') + '">' +
+      '<div class="detail-amt ' + (nc ? 'amt-flat' : r.type === 'income' ? 'amt-in' : 'amt-out') + '">' +
       (r.type === 'income' ? '+' : '-') + U.money(r.amount) + '</div>' +
-      '<div class="detail-tag">' + esc(t.icon) + ' ' + esc(t.name) + ' · ' + (r.type === 'income' ? '收入' : '支出') + '</div></div>' +
+      '<div class="detail-tag">' + esc(t.icon) + ' ' + esc(t.name) + ' · ' + (r.type === 'income' ? '收入' : '支出') +
+      (nc ? ' · <b>不计入收支统计</b>' : '') + '</div>' +
+      (nc ? '<div class="tiny muted" style="margin-top:6px">内部转账，家庭内部资金挪动，不计入收入与支出</div>' : '') + '</div>' +
       '<div class="detail-grid">' +
         '<div class="detail-cell"><div class="k">家庭成员</div><div class="v">' + esc(memberName(r.memberId)) + '</div></div>' +
         '<div class="detail-cell"><div class="k">记账日期</div><div class="v">' + esc(r.date) + '</div></div>' +

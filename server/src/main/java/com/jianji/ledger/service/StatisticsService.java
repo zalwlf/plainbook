@@ -118,6 +118,7 @@ public class StatisticsService {
         RecordQuery query = RecordQuery.from(filter);
         Map<String, TagEntity> tags = loadTags(familyId);
         List<LedgerRecordEntity> filtered = recordMapper.findByFamilyId(familyId).stream()
+                .filter(StatisticsService::isStatistical)
                 .filter(record -> matches(record, query, tagName(tags, record.tagId)))
                 .toList();
         return byMonth(filtered, query.range());
@@ -129,7 +130,9 @@ public class StatisticsService {
      */
     public SummaryResponse netWorth(String userId, String familyId) {
         guard.requireMember(familyId, userId);
-        return summarize(recordMapper.findByFamilyId(familyId));
+        return summarize(recordMapper.findByFamilyId(familyId).stream()
+                .filter(StatisticsService::isStatistical)
+                .toList());
     }
 
     /**
@@ -161,8 +164,18 @@ public class StatisticsService {
                                                      Map<String, TagEntity> tags) {
         RecordQuery query = RecordQuery.from(filter);
         return recordMapper.findByFamilyId(familyId).stream()
+                .filter(record -> isStatistical(record))
                 .filter(record -> matches(record, query, tagName(tags, record.tagId)))
                 .toList();
+    }
+
+    /**
+     * 统计口径：内部转账生成的成对账目（transferGroupId 非空）是家庭内部的资金挪动，
+     * 不代表真实的收入或支出，所有统计（总览、构成、排行、成员、趋势、净资产）一律不计入。
+     * 明细列表不受影响——转账账目照常展示，由前端标记「不计入」。
+     */
+    private static boolean isStatistical(LedgerRecordEntity record) {
+        return record.transferGroupId == null;
     }
 
     private Map<String, TagEntity> loadTags(String familyId) {

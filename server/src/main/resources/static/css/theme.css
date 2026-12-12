@@ -137,6 +137,10 @@ input::placeholder,textarea::placeholder{color:var(--text-3)}
 .row-amount{font-size:15.5px;font-weight:680;letter-spacing:-.3px;white-space:nowrap}
 .amt-in{color:var(--green)}
 .amt-out{color:var(--red)}
+.amt-flat{color:var(--text-2)}
+/* 转账账目「不计入」标记：紧贴金额下方的小徽标，弱化颜色避免干扰统计视线 */
+.row-nc{display:block;text-align:right;font-size:10px;font-weight:520;color:var(--text-3);
+  background:var(--surface-2);border-radius:5px;padding:1.5px 6px;margin-top:3px;letter-spacing:.5px}
 .chev{color:var(--text-3);font-size:16px;flex:none}
 
 /* ---------- 遮罩 / 弹层 ---------- */

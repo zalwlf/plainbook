@@ -145,6 +145,32 @@ def main():
         "toMemberId": other, "amount": 0, "date": "2026-12-04"
     }, token=token)
     check("转账金额0 400", st == 400)
+    # ---- 统计口径：转账账目不计入收支统计 ----
+    if out_r and in_r:
+        st, sm_before = req("GET", "/families/%s/statistics/summary?range=all" % fid, token=token, expect=200)
+        # 明细列表仍能看到转账账目
+        st, rl = req("GET", "/families/%s/records?range=all&size=200" % fid, token=token, expect=200)
+        pair_in_list = [x for x in rl["items"] if x.get("transferGroupId") == out_r["transferGroupId"]]
+        check("明细列表含转账账目(带标记字段)", len(pair_in_list) == 2, str(len(pair_in_list)))
+        # summary 的收入/支出/结余/笔数都不含转账对：用明细自算（剔除转账）逐项对照
+        inc = round(sum(x["amount"] for x in rl["items"]
+                        if x["type"] == "income" and not x.get("transferGroupId")), 2)
+        exp = round(sum(x["amount"] for x in rl["items"]
+                        if x["type"] == "expense" and not x.get("transferGroupId")), 2)
+        check("summary 收入不含转账", abs(sm_before["income"] - inc) < 0.01,
+              "api=%s calc=%s" % (sm_before["income"], inc))
+        check("summary 支出不含转账", abs(sm_before["expense"] - exp) < 0.01,
+              "api=%s calc=%s" % (sm_before["expense"], exp))
+        st, comp_e = req("GET", "/families/%s/statistics/composition?range=all" % fid, token=token, expect=200)
+        transfer_tag_ids = {out_r["tagId"], in_r["tagId"]}
+        leak = [t for t in comp_e["expense"] + comp_e["income"] if t["tagId"] in transfer_tag_ids]
+        check("收支构成不含转账标签", not leak, str(leak))
+        st, nw_x = req("GET", "/families/%s/statistics/net-worth" % fid, token=token, expect=200)
+        st, rl_all = req("GET", "/families/%s/records?range=all&size=500" % fid, token=token, expect=200)
+        n_stat = len([x for x in rl_all["items"] if not x.get("transferGroupId")])
+        check("净资产笔数不含转账", nw_x["count"] == n_stat,
+              "net=%s stat=%s" % (nw_x["count"], n_stat))
+
     if out_r and in_r:
         req("DELETE", "/records/%s" % out_r["id"], token=token, expect=204)
         # 入账记录归属对方成员，本人删不掉（权限规则生效），需用对方令牌删除
